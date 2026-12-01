@@ -1,11 +1,13 @@
 #define AppName "Vellum"
 #ifndef AppVersion
-  #define AppVersion "1.0.75"
+  #define AppVersion "1.0.76"
 #endif
 #define AppExeName "Vellum.exe"
 #define BootstrapperExeName "Bootstrapper\Vellum.Bootstrapper.exe"
-#define FwRuleTCP "Vellum - BitTorrent TCP 4240-4249"
-#define FwRuleUDP "Vellum - BitTorrent UDP 4240-4249"
+#define FwRuleTCP "Vellum - Torrent Engine TCP"
+#define FwRuleUDP "Vellum - Torrent Engine UDP"
+#define LegacyVellumFwRuleTCP "Vellum - BitTorrent TCP 4240-4249"
+#define LegacyVellumFwRuleUDP "Vellum - BitTorrent UDP 4240-4249"
 #define LegacyFwRuleTCP "Vellum - BitTorrent TCP 6881"
 #define LegacyFwRuleUDP "Vellum - BitTorrent UDP 6881"
 ; Rules left behind by the previous product name.
@@ -73,9 +75,9 @@ Name: "{autodesktop}\{#AppName}";  Filename: "{app}\{#BootstrapperExeName}"; Wor
 [Run]
 ; Firewall rules require administrator rights, while the app itself installs per-user
 ; (PrivilegesRequired=lowest). Only this helper is elevated, via the shell "runas"
-; verb. If UAC is declined the launcher still works using outgoing peers/UPnP.
+; verb. If UAC is declined the launcher still works using outgoing peers/trackers.
 Filename: "powershell.exe"; \
-  Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command ""$ErrorActionPreference = 'SilentlyContinue'; Remove-NetFirewallRule -DisplayName '{#LegacyBrandFwRuleTCP}' | Out-Null; Remove-NetFirewallRule -DisplayName '{#LegacyBrandFwRuleUDP}' | Out-Null; Remove-NetFirewallRule -DisplayName '{#LegacyBrandFwRuleTCP6881}' | Out-Null; Remove-NetFirewallRule -DisplayName '{#LegacyBrandFwRuleUDP6881}' | Out-Null; Remove-NetFirewallRule -DisplayName '{#LegacyFwRuleTCP}' | Out-Null; Remove-NetFirewallRule -DisplayName '{#LegacyFwRuleUDP}' | Out-Null; Remove-NetFirewallRule -DisplayName '{#FwRuleTCP}' | Out-Null; Remove-NetFirewallRule -DisplayName '{#FwRuleUDP}' | Out-Null; New-NetFirewallRule -DisplayName '{#FwRuleTCP}' -Direction Inbound -Action Allow -Protocol TCP -LocalPort '4240-4249' -Profile Any | Out-Null; New-NetFirewallRule -DisplayName '{#FwRuleUDP}' -Direction Inbound -Action Allow -Protocol UDP -LocalPort '4240-4249' -Profile Any | Out-Null"""; \
+  Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command ""$ErrorActionPreference = 'SilentlyContinue'; Remove-NetFirewallRule -DisplayName '{#LegacyBrandFwRuleTCP}' | Out-Null; Remove-NetFirewallRule -DisplayName '{#LegacyBrandFwRuleUDP}' | Out-Null; Remove-NetFirewallRule -DisplayName '{#LegacyBrandFwRuleTCP6881}' | Out-Null; Remove-NetFirewallRule -DisplayName '{#LegacyBrandFwRuleUDP6881}' | Out-Null; Remove-NetFirewallRule -DisplayName '{#LegacyVellumFwRuleTCP}' | Out-Null; Remove-NetFirewallRule -DisplayName '{#LegacyVellumFwRuleUDP}' | Out-Null; Remove-NetFirewallRule -DisplayName '{#LegacyFwRuleTCP}' | Out-Null; Remove-NetFirewallRule -DisplayName '{#LegacyFwRuleUDP}' | Out-Null; Remove-NetFirewallRule -DisplayName '{#FwRuleTCP}' | Out-Null; Remove-NetFirewallRule -DisplayName '{#FwRuleUDP}' | Out-Null; New-NetFirewallRule -DisplayName '{#FwRuleTCP}' -Direction Inbound -Action Allow -Protocol TCP -Program '{app}\Vellum.TorrentEngine.exe' -Profile Any | Out-Null; New-NetFirewallRule -DisplayName '{#FwRuleUDP}' -Direction Inbound -Action Allow -Protocol UDP -Program '{app}\Vellum.TorrentEngine.exe' -Profile Any | Out-Null"""; \
   Flags: runhidden shellexec waituntilterminated skipifsilent; Verb: runas; \
   StatusMsg: "Configuring firewall…"
 
@@ -86,7 +88,7 @@ Filename: "{app}\{#BootstrapperExeName}"; Description: "Launch {#AppName}"; Work
 ; Removing firewall rules also needs elevation; best effort (declining UAC leaves
 ; harmless named rules behind).
 Filename: "powershell.exe"; \
-  Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command ""$ErrorActionPreference = 'SilentlyContinue'; Remove-NetFirewallRule -DisplayName '{#FwRuleTCP}' | Out-Null; Remove-NetFirewallRule -DisplayName '{#FwRuleUDP}' | Out-Null; Remove-NetFirewallRule -DisplayName '{#LegacyFwRuleTCP}' | Out-Null; Remove-NetFirewallRule -DisplayName '{#LegacyFwRuleUDP}' | Out-Null; Remove-NetFirewallRule -DisplayName '{#LegacyBrandFwRuleTCP}' | Out-Null; Remove-NetFirewallRule -DisplayName '{#LegacyBrandFwRuleUDP}' | Out-Null; Remove-NetFirewallRule -DisplayName '{#LegacyBrandFwRuleTCP6881}' | Out-Null; Remove-NetFirewallRule -DisplayName '{#LegacyBrandFwRuleUDP6881}' | Out-Null"""; \
+  Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command ""$ErrorActionPreference = 'SilentlyContinue'; Remove-NetFirewallRule -DisplayName '{#FwRuleTCP}' | Out-Null; Remove-NetFirewallRule -DisplayName '{#FwRuleUDP}' | Out-Null; Remove-NetFirewallRule -DisplayName '{#LegacyVellumFwRuleTCP}' | Out-Null; Remove-NetFirewallRule -DisplayName '{#LegacyVellumFwRuleUDP}' | Out-Null; Remove-NetFirewallRule -DisplayName '{#LegacyFwRuleTCP}' | Out-Null; Remove-NetFirewallRule -DisplayName '{#LegacyFwRuleUDP}' | Out-Null; Remove-NetFirewallRule -DisplayName '{#LegacyBrandFwRuleTCP}' | Out-Null; Remove-NetFirewallRule -DisplayName '{#LegacyBrandFwRuleUDP}' | Out-Null; Remove-NetFirewallRule -DisplayName '{#LegacyBrandFwRuleTCP6881}' | Out-Null; Remove-NetFirewallRule -DisplayName '{#LegacyBrandFwRuleUDP6881}' | Out-Null"""; \
   Flags: runhidden shellexec waituntilterminated; Verb: runas; RunOnceId: "FwCleanup"
 
 [Code]

@@ -27,7 +27,8 @@ Requirements:
 
 ## Installer behaviour
 
-- Installs per-user under `%LocalAppData%\Programs\Vellum`; no administrator rights.
+- Installs per-user under `%LocalAppData%\Programs\Vellum`; the app itself needs no administrator rights.
+- Optionally elevates once after installation to add program-scoped Windows Firewall rules for the torrent engine. If that UAC prompt is declined, the launcher still works in outgoing-only mode without showing the Windows Firewall popup.
 - Creates a Start menu shortcut and an optional desktop shortcut.
 - Removes only its own files on uninstall; the game library and `%AppData%\Vellum` stay.
 - The game library default is created by the app on first run, not by the setup.
@@ -39,6 +40,11 @@ runtime, `Bootstrapper\Vellum.Bootstrapper.exe`, the catalog data, and the torre
 engine. Extract it anywhere and run `Vellum.exe` (or the bootstrapper directly);
 direct launches are redirected through the bootstrapper. Settings still live in
 `%AppData%\Vellum`, so it shares the profile with the installed build.
+
+The portable build cannot add firewall rules during installation. It starts the
+torrent engine in outgoing-only mode (trackers, no DHT or incoming peers) so Windows
+does not show the firewall popup. To enable full peer discovery, run
+`ConfigureFirewall.ps1` from the Vellum folder as administrator once.
 
 Startup always goes through `Bootstrapper\Vellum.Bootstrapper.exe`, which checks for
 launcher updates, verifies files and only then starts `Vellum.exe`. The installer

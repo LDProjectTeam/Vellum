@@ -15,7 +15,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
-    <Version>1.0.75</Version>
+    <Version>1.0.76</Version>
     <LangVersion>latest</LangVersion>
   </PropertyGroup>
 
@@ -56,6 +56,11 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
       <Link>Vellum.TorrentEngine.exe</Link>
+    </Content>
+    <Content Include="..\..\installer\ConfigureFirewall.ps1" Condition="Exists('..\..\installer\ConfigureFirewall.ps1')">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+      <Link>ConfigureFirewall.ps1</Link>
     </Content>
     <Content Include="..\..\tools\bin\innoextract.exe" Condition="Exists('..\..\tools\bin\innoextract.exe')">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>

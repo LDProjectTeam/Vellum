@@ -150,13 +150,22 @@ namespace Vellum.Core.Services
                     KillStaleTorrentEngines(exePath);
 
                     _serverPort = GetAvailablePort(DefaultPort);
-                    var peerPort = GetAvailablePeerPort(out var peerPortInReservedRange);
-                    if (!peerPortInReservedRange)
+                    var peerPort = GetAvailablePeerPort();
+
+                    // Windows shows the "allow access" popup for every executable path
+                    // without a program-scoped inbound rule, even when a port-only rule
+                    // exists. DHT also binds a UDP socket on all interfaces, so it has to
+                    // be disabled as well when the engine is not authorized. Trackers and
+                    // outgoing peer connections still work, but Windows has no listener
+                    // or DHT socket to warn about.
+                    var allowIncoming = FirewallAccess.IsIncomingAllowed(exePath, peerPort);
+                    if (!allowIncoming)
                     {
-                        _logger.LogWarning(
-                            "Torrent peer port {Port} is outside the installed firewall range 4240-4249; " +
-                            "inbound peers may be blocked until the rule covers this port.",
-                            peerPort);
+                        _logger.LogInformation(
+                            "No Windows Firewall rule covers {Exe}; starting the torrent engine in " +
+                            "tracker-only mode to avoid the firewall prompt. Install Vellum with the " +
+                            "setup to allow incoming peers and DHT.",
+                            exePath);
                     }
                     _apiBaseUrl = $"http://127.0.0.1:{_serverPort}";
 
@@ -177,6 +186,17 @@ namespace Vellum.Core.Services
                     args.Append($"--http-api-listen-addr 127.0.0.1:{_serverPort} ");
                     args.Append("--experimental-enable-utp-listen ");
                     args.Append($"--listen-port {peerPort} ");
+                    if (!allowIncoming)
+                    {
+                        // Bind the peer listener to loopback so Windows never sees an
+                        // inbound listener for this executable. UPnP/LSD would only
+                        // advertise an unreachable port, and DHT opens its own UDP
+                        // socket on every interface, which brings the prompt back.
+                        args.Append("--listen-ip 127.0.0.1 ");
+                        args.Append("--disable-upnp-port-forward ");
+                        args.Append("--disable-lsd ");
+                        args.Append("--disable-dht ");
+                    }
                     // Keep a healthy peer pool per torrent. The engine default is deliberately
                     // conservative and can leave fast, well-seeded swarms underutilized.
                     args.Append("--peer-limit 100 ");
@@ -206,8 +226,8 @@ namespace Vellum.Core.Services
                     };
 
                     _logger.LogInformation(
-                        "Starting rqbit sidecar (attempt {Attempt}): {Exe} {Args}; peer listen port {PeerPort}",
-                        attempt, exePath, args.ToString(), peerPort);
+                        "Starting rqbit sidecar (attempt {Attempt}): {Exe} {Args}; peer listen port {PeerPort}, incoming peers {Incoming}",
+                        attempt, exePath, args.ToString(), peerPort, allowIncoming ? "enabled" : "disabled");
 
                     var proc = Process.Start(psi)
                         ?? throw new InvalidOperationException("Failed to launch rqbit process.");
@@ -799,16 +819,19 @@ namespace Vellum.Core.Services
             }
         }
 
-        private static int GetAvailablePeerPort(out bool inReservedRange)
+        private static int GetAvailablePeerPort()
         {
+            // Probe on loopback: a probe on IPAddress.Any briefly opens a listener for
+            // Vellum.exe itself, which can make Windows show the same firewall popup we
+            // are trying to avoid. A port occupied on a specific external address only
+            // is extremely rare and will be retried by the engine startup logic.
             for (var port = PeerPortStart; port <= PeerPortEnd; port++)
             {
                 try
                 {
-                    using var listener = new TcpListener(IPAddress.Any, port);
+                    using var listener = new TcpListener(IPAddress.Loopback, port);
                     listener.Start();
-                    using var udpListener = new UdpClient(new IPEndPoint(IPAddress.Any, port));
-                    inReservedRange = true;
+                    using var udpListener = new UdpClient(new IPEndPoint(IPAddress.Loopback, port));
                     return port;
                 }
                 catch
@@ -818,17 +841,16 @@ namespace Vellum.Core.Services
             }
 
             // If the reserved firewall range is busy, choose a free TCP+UDP port. UPnP may
-            // still forward it; outgoing peer connections remain available regardless.
+            // still forward it in authorized mode; outgoing peer connections remain available.
             for (var attempt = 0; attempt < 20; attempt++)
             {
-                using var tcpProbe = new TcpListener(IPAddress.Any, 0);
+                using var tcpProbe = new TcpListener(IPAddress.Loopback, 0);
                 tcpProbe.Start();
                 var candidate = ((IPEndPoint)tcpProbe.LocalEndpoint).Port;
                 tcpProbe.Stop();
                 try
                 {
-                    using var udpProbe = new UdpClient(new IPEndPoint(IPAddress.Any, candidate));
-                    inReservedRange = false;
+                    using var udpProbe = new UdpClient(new IPEndPoint(IPAddress.Loopback, candidate));
                     return candidate;
                 }
                 catch
@@ -837,7 +859,6 @@ namespace Vellum.Core.Services
                 }
             }
 
-            inReservedRange = false;
             throw new SocketException((int)SocketError.AddressAlreadyInUse);
         }
 
