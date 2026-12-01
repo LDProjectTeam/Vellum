@@ -1,33 +1,33 @@
 ﻿{
     "generatedFrom":  "src/Vellum.App/Vellum.App.csproj and artifacts/installer",
     "current":  {
-                    "version":  "1.0.76",
-                    "installer":  "downloads/Vellum-Setup-1.0.76-win-x64.exe",
-                    "filename":  "Vellum-Setup-1.0.76-win-x64.exe",
-                    "sizeBytes":  134011707,
-                    "fileModifiedUtc":  "2026-12-01T03:20:50Z",
+                    "version":  "1.0.77",
+                    "installer":  "downloads/Vellum-Setup-1.0.77-win-x64.exe",
+                    "filename":  "Vellum-Setup-1.0.77-win-x64.exe",
+                    "sizeBytes":  134013297,
+                    "fileModifiedUtc":  "2026-12-01T13:40:56Z",
                     "releaseDate":  null,
                     "architecture":  "x64",
                     "os":  "Windows 10 build 18362 or later; Windows 11",
                     "downloads":  {
                                       "installer":  {
-                                                        "filename":  "Vellum-Setup-1.0.76-win-x64.exe",
-                                                        "sizeBytes":  134011707,
-                                                        "url":  "downloads/Vellum-Setup-1.0.76-win-x64.exe"
+                                                        "filename":  "Vellum-Setup-1.0.77-win-x64.exe",
+                                                        "sizeBytes":  134013297,
+                                                        "url":  "downloads/Vellum-Setup-1.0.77-win-x64.exe"
                                                     },
                                       "msi":  {
-                                                  "filename":  "Vellum-1.0.76-win-x64.msi",
+                                                  "filename":  "Vellum-1.0.77-win-x64.msi",
                                                   "sizeBytes":  143959056,
-                                                  "url":  "downloads/Vellum-1.0.76-win-x64.msi"
+                                                  "url":  "downloads/Vellum-1.0.77-win-x64.msi"
                                               },
                                       "portable":  {
-                                                       "filename":  "Vellum-Portable-1.0.76-win-x64.zip",
-                                                       "sizeBytes":  160572565,
-                                                       "url":  "downloads/Vellum-Portable-1.0.76-win-x64.zip"
+                                                       "filename":  "Vellum-Portable-1.0.77-win-x64.zip",
+                                                       "sizeBytes":  160572583,
+                                                       "url":  "downloads/Vellum-Portable-1.0.77-win-x64.zip"
                                                    },
                                       "migrator":  {
                                                        "filename":  "Vellum-Migrator.exe",
-                                                       "sizeBytes":  71875123,
+                                                       "sizeBytes":  71875121,
                                                        "url":  "downloads/Vellum-Migrator.exe"
                                                    },
                                       "checksums":  {
@@ -38,6 +38,12 @@
                                   }
                 },
     "history":  [
+                    {
+                        "version":  "1.0.77",
+                        "filename":  "Vellum-Setup-1.0.77-win-x64.exe",
+                        "sizeBytes":  134013297,
+                        "fileModifiedUtc":  "2026-12-01T13:40:56Z"
+                    },
                     {
                         "version":  "1.0.76",
                         "filename":  "Vellum-Setup-1.0.76-win-x64.exe",
@@ -93,5 +99,5 @@
                         "fileModifiedUtc":  "2026-11-23T21:42:54Z"
                     }
                 ],
-    "historyCount":  9
+    "historyCount":  10
 }
