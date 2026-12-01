@@ -154,6 +154,30 @@ namespace Vellum.Tests
             return -1;
         }
 
+        private async Task PostPeerAsync(RqbitDownloader downloader, int torrentId, int tcpPort)
+        {
+            try
+            {
+                using var peerContent = new StringContent($"127.0.0.1:{tcpPort}\n");
+                await _http.PostAsync(
+                    $"http://127.0.0.1:{downloader.ServerPort}/torrents/{torrentId}/add_peers",
+                    peerContent);
+            }
+            catch
+            {
+                // The engine may be between pause/resume states; retry on the next tick.
+            }
+        }
+
+        private async Task NudgePeerAsync(RqbitDownloader downloader, int torrentId, int tcpPort, int attempts)
+        {
+            for (var i = 0; i < attempts; i++)
+            {
+                await PostPeerAsync(downloader, torrentId, tcpPort);
+                await Task.Delay(500);
+            }
+        }
+
         [Fact]
         public async Task Resume_Continues_From_Existing_Progress()
         {
@@ -174,8 +198,7 @@ namespace Vellum.Tests
 
             var torrentId = await WaitForClientTorrentAsync(downloader);
             Assert.True(torrentId >= 0, "Client torrent not added");
-            using (var peerContent = new StringContent($"127.0.0.1:{tcpPort}\n"))
-                await _http.PostAsync($"http://127.0.0.1:{downloader.ServerPort}/torrents/{torrentId}/add_peers", peerContent);
+            await NudgePeerAsync(downloader, torrentId, tcpPort, 10);
 
             // Wait for partial progress, but not completion.
             long firstBytes = 0;
@@ -206,9 +229,17 @@ namespace Vellum.Tests
             var progress2 = new System.Collections.Concurrent.ConcurrentQueue<DownloadProgress>();
             var reporter2 = new Progress<DownloadProgress>(p => progress2.Enqueue(p));
             using var cts2 = new CancellationTokenSource(TimeSpan.FromSeconds(60));
-            var result2 = await downloader.DownloadAsync("diag_game", torrentFile, true, dest, reporter2,
+            var task2 = downloader.DownloadAsync("diag_game", torrentFile, true, dest, reporter2,
                 maxDownloadSpeedBps: 0, ct: cts2.Token);
 
+            // The client runs without DHT/LSD when it has no firewall rule, so a
+            // paused direct peer is not rediscovered automatically. Keep offering the
+            // local seeder while the resumed task is starting.
+            var resumeTorrentId = await WaitForClientTorrentAsync(downloader);
+            if (resumeTorrentId >= 0)
+                await NudgePeerAsync(downloader, resumeTorrentId, tcpPort, 20);
+
+            var result2 = await task2;
             _output.WriteLine($"Resume result success={result2.Success} error={result2.ErrorMessage}");
             Assert.True(result2.Success, "Resume failed: " + result2.ErrorMessage);
 
@@ -247,12 +278,11 @@ namespace Vellum.Tests
 
                 var torrentId = await WaitForClientTorrentAsync(downloader1);
                 Assert.True(torrentId >= 0);
-                using (var pc = new StringContent($"127.0.0.1:{tcpPort}\n"))
-                    await _http.PostAsync($"http://127.0.0.1:{downloader1.ServerPort}/torrents/{torrentId}/add_peers", pc);
 
                 long firstBytes = 0;
                 for (int i = 0; i < 80 && firstBytes == 0; i++)
                 {
+                    await PostPeerAsync(downloader1, torrentId, tcpPort);
                     var last = progress.LastOrDefault();
                     if (last != null && last.BytesDownloaded > 0 && last.BytesDownloaded < payloadSize)
                         firstBytes = last.BytesDownloaded;
@@ -283,8 +313,7 @@ namespace Vellum.Tests
             // Wait for the new client torrent to be added, then attach the peer.
             var torrentId2 = await WaitForClientTorrentAsync(downloader2);
             Assert.True(torrentId2 >= 0, "Resumed torrent was not added (overwrite re-attach failed?)");
-            using (var pc2 = new StringContent($"127.0.0.1:{tcpPort}\n"))
-                await _http.PostAsync($"http://127.0.0.1:{downloader2.ServerPort}/torrents/{torrentId2}/add_peers", pc2);
+            await NudgePeerAsync(downloader2, torrentId2, tcpPort, 20);
 
             var result2 = await task2;
             _output.WriteLine($"Restart resume result: success={result2.Success} error={result2.ErrorMessage}");
