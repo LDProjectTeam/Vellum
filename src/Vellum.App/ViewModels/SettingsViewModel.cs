@@ -501,8 +501,8 @@ namespace Vellum.App.ViewModels
 
         public ObservableCollection<LanguageOption> LanguageOptions { get; } = new()
         {
-            new("ru", "Р СѓСЃСЃРєРёР№"),
-            new("uk", "РЈРєСЂР°С—РЅСЃСЊРєР°"),
+            new("ru", "Русский"),
+            new("uk", "Українська"),
             new("en", "English")
         };
 
