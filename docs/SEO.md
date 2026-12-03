@@ -27,6 +27,8 @@ Every page is static HTML with its own title, meta description, canonical URL, `
 
 ## Google Search Console
 
+> The HTML verification tag is already present on every page, and the `GOOGLE_SITE_VERIFICATION` repository variable is set for the current property. The HTML-file verification method was replaced by the meta tag.
+
 1. Open <https://search.google.com/search-console/>.
 2. Add a **URL prefix** property for `https://ldprojectteam.github.io/Vellum/`.
 3. Choose **HTML tag** verification. Copy only the `content` value from the tag.
