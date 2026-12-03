@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+
+# Vellum Launcher is published as a GitHub project site under /Vellum/.
+# Submit this sitemap directly in Google Search Console and Bing Webmaster Tools.
+Sitemap: https://ldprojectteam.github.io/Vellum/sitemap.xml

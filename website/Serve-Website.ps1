@@ -9,7 +9,9 @@ $listener.Start()
 $mime = @{
     '.html' = 'text/html; charset=utf-8'; '.css' = 'text/css; charset=utf-8'; '.js' = 'text/javascript; charset=utf-8'
     '.json' = 'application/json; charset=utf-8'; '.ico' = 'image/x-icon'; '.svg' = 'image/svg+xml'; '.png' = 'image/png'
-    '.webmanifest' = 'application/manifest+json; charset=utf-8'; '.txt' = 'text/plain; charset=utf-8'; '.exe' = 'application/octet-stream'
+    '.jpg' = 'image/jpeg'; '.jpeg' = 'image/jpeg'; '.webp' = 'image/webp'
+    '.xml' = 'application/xml; charset=utf-8'; '.webmanifest' = 'application/manifest+json; charset=utf-8'
+    '.txt' = 'text/plain; charset=utf-8'; '.exe' = 'application/octet-stream'
 }
 Write-Host "Serving $webRoot at http://127.0.0.1:$Port/ (Ctrl+C to stop)"
 try {
@@ -29,6 +31,7 @@ try {
                 $rootPrefix = [IO.Path]::GetFullPath($webRoot).TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
                 if (-not $target.StartsWith($rootPrefix, [StringComparison]::OrdinalIgnoreCase)) { $response.StatusCode = 404; continue }
             }
+            if (Test-Path -LiteralPath $target -PathType Container) { $target = Join-Path $target 'index.html' }
             if (-not (Test-Path -LiteralPath $target -PathType Leaf)) { $response.StatusCode = 404; continue }
             $response.ContentType = $mime[[IO.Path]::GetExtension($target).ToLowerInvariant()]
             if (-not $response.ContentType) { $response.ContentType = 'application/octet-stream' }

@@ -79,7 +79,7 @@ if (Test-Path -LiteralPath $distPath) {
     Remove-Item -LiteralPath $resolvedDist -Recurse -Force
 }
 $siteFiles = @(Get-ChildItem -LiteralPath $siteRoot -Recurse -File | Where-Object {
-    $_.Name -notin @('Build-Website.ps1', 'Serve-Website.ps1', 'README.md')
+    $_.Name -notin @('Build-Website.ps1', 'Serve-Website.ps1', 'Test-Website.ps1', 'README.md', 'SEO.md')
 })
 New-Item -ItemType Directory -Path $distPath | Out-Null
 foreach ($sourceFile in $siteFiles) {
@@ -114,6 +114,28 @@ foreach ($entry in $downloads.Values) {
         throw "Size mismatch in production output: $($entry.filename)"
     }
 }
+
+$requiredSeoFiles = @(
+    'robots.txt',
+    'sitemap.xml',
+    'en/index.html',
+    'en/download.html',
+    'en/changelog.html',
+    'en/support.html',
+    'uk/index.html',
+    'uk/download.html',
+    'uk/changelog.html',
+    'uk/support.html',
+    'assets/vellum-og.jpg',
+    'assets/vellum-logo.png',
+    'assets/vellum-icon-192.png'
+)
+foreach ($relative in $requiredSeoFiles) {
+    if (-not (Test-Path -LiteralPath (Join-Path $distPath $relative) -PathType Leaf)) {
+        throw "Missing SEO file in production output: $relative"
+    }
+}
+Write-Host "SEO files verified in production output."
 Write-Host "Website built to $distPath"
 Write-Host "Vellum $version installer: $([math]::Round($installer.Length / 1MB, 1)) MiB"
 Write-Host "Installer archive entries found: $($manifest.historyCount)"

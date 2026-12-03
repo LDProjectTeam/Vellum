@@ -34,33 +34,28 @@
     'Не удалось загрузить список файлов. Откройте страницу релизов.':['Could not load the file list. Open the releases page.','Не вдалося завантажити список файлів. Відкрийте сторінку релізів.'],
     'Открыть релизы на GitHub':['Open releases on GitHub','Відкрити релізи на GitHub'],
   };
-  const languages = ['ru', 'en', 'ua'];
   const params = new URLSearchParams(location.search);
-  const stored = localStorage.getItem('vellum-language');
-  const lang = languages.includes(params.get('lang')) ? params.get('lang') : (languages.includes(stored) ? stored : 'ru');
+  const pathLang = /(?:^|\/)en(?:\/|$)/.test(location.pathname)
+    ? 'en'
+    : /(?:^|\/)(?:uk|ua)(?:\/|$)/.test(location.pathname)
+      ? 'ua'
+      : null;
+  const requested = params.get('lang');
+
+  // Keep old ?lang= links working by sending visitors to the static language page.
+  if (!pathLang && (requested === 'en' || requested === 'ua' || requested === 'uk')) {
+    const page = location.pathname.split('/').pop() || '';
+    const directory = requested === 'en' ? 'en/' : 'uk/';
+    const target = `${directory}${page === '' || page === 'index.html' ? '' : page}${location.hash}`;
+    location.replace(new URL(target, location.href).href);
+    return;
+  }
+
+  const lang = pathLang || (requested === 'en' ? 'en' : requested === 'ua' || requested === 'uk' ? 'ua' : 'ru');
   const index = lang === 'en' ? 0 : lang === 'ua' ? 1 : -1;
   const translate = (text) => index < 0 ? text : (dictionary[text.trim()]?.[index] ?? text);
+
+  // Static RU, EN and UK pages already contain their own localized content and metadata.
+  // This dictionary is used only for strings created at runtime by script.js.
   window.VellumLocale = { lang, translate };
-  document.documentElement.lang = lang === 'ua' ? 'uk' : lang;
-  if (index >= 0) {
-    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-    const nodes = [];
-    while (walker.nextNode()) nodes.push(walker.currentNode);
-    nodes.forEach((node) => { const original = node.nodeValue.trim(); if (dictionary[original]) node.nodeValue = node.nodeValue.replace(original, translate(original)); });
-    document.title = translate(document.title);
-  document.querySelectorAll('[aria-label], [alt], [title]').forEach((el) => {
-    ['aria-label', 'alt', 'title'].forEach((attribute) => {
-      const value = el.getAttribute(attribute);
-      if (value) el.setAttribute(attribute, translate(value));
-    });
-  });
-    document.querySelectorAll('meta[content]').forEach((el) => el.setAttribute('content', translate(el.content)));
-  }
-  document.querySelectorAll('[data-language]').forEach((select) => {
-    select.value = lang;
-    select.addEventListener('change', () => {
-      localStorage.setItem('vellum-language', select.value);
-      const url = new URL(location.href); url.searchParams.set('lang', select.value); location.href = url.href;
-    });
-  });
 })();

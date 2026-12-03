@@ -18,13 +18,30 @@ powershell -ExecutionPolicy Bypass -File .\website\Serve-Website.ps1
 powershell -ExecutionPolicy Bypass -File .\website\Build-Website.ps1
 ```
 
-Скрипт сверяет версии в `.csproj` и установочном скрипте, создаёт `releases.json` из реально существующих установщиков и собирает отдельную папку `website/dist`. В неё попадает только текущий установщик Vellum; предыдущие сборки описаны в архиве сайта, но не копируются и не публикуются. Загрузи **содержимое** `website/dist` на любой статический веб-хостинг. При выкладке новой версии повтори сборку и замени прежнее содержимое сайта.
+Скрипт сверяет версии в `.csproj` и установочном скрипте, создаёт `releases.json` из реально существующих установщиков и собирает отдельную папку `website/dist`. В неё попадает только текущий установщик Vellum; предыдущие сборки описаны в архиве сайта, но не копируются и не публикуются. В `dist` также попадают `robots.txt`, `sitemap.xml`, статические версии `en/` и `uk/` и социальные изображения. Загрузи **содержимое** `website/dist` на любой статический веб-хостинг. При выкладке новой версии повтори сборку и замени прежнее содержимое сайта.
+
+После сборки проверь её скриптом:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\website\Test-Website.ps1 -SiteRoot .\website\dist
+```
 
 Сборка ссылается на локальный `artifacts/installer/Vellum-Setup-<версия>-win-x64.exe`. Если файла текущей версии нет или версии проекта и установщика не совпадают, сборка завершится ошибкой.
 
 ## GitHub Pages
 
-Сайт опубликован по адресу https://ldprojectteam.github.io/Vellum/. Публикацией управляет workflow `.github/workflows/pages.yml`: он берёт файлы из `website`, подставляет в `releases.json` ссылку на установщик из последнего GitHub Release и выкладывает результат на Pages. Новый релиз с файлом `Vellum-Setup-<версия>-win-x64.exe` запускает публикацию автоматически.
+Сайт опубликован по адресу https://ldprojectteam.github.io/Vellum/. Публикацией управляет workflow `.github/workflows/pages.yml`: он берёт файлы из `website` (включая статические языковые каталоги `en/` и `uk/`), подставляет в `releases.json` ссылку на установщик из последнего GitHub Release и выкладывает результат на Pages. Новый релиз с файлом `Vellum-Setup-<версия>-win-x64.exe` запускает публикацию автоматически.
+
+## SEO и языковые версии
+
+- Русская версия находится в корне сайта, английская — в `en/`, украинская — в `uk/`.
+- На каждой странице есть уникальные `title`, `description`, canonical, `hreflang`, Open Graph, Twitter Card и JSON-LD.
+- `sitemap.xml` и `robots.txt` публикуются вместе с сайтом.
+- `Test-Website.ps1` проверяет метаданные, canonical, JSON-LD, sitemap, robots.txt и локальные ссылки.
+- Workflow подставляет теги верификации из repository variables `GOOGLE_SITE_VERIFICATION` и `BING_SITE_VERIFICATION`, если они заданы.
+- После публикации workflow проверяет доступность URL и отправляет страницы в IndexNow.
+
+Подробные шаги для Search Console, Bing Webmaster Tools и IndexNow: [docs/SEO.md](../docs/SEO.md).
 
 ## Источник данных и ограничения
 

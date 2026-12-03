@@ -30,6 +30,8 @@
 
 > Vellum ищет игры в подключённых источниках, качает их через BitTorrent или HTTP с докачкой, проверяет файлы по SHA-256 и собирает установленное в одну библиотеку.
 
+**Vellum Launcher** — официальный игровой лаунчер от **LD Project Team**. Официальный сайт: **https://ldprojectteam.github.io/Vellum/**.
+
 [**⬇️ Скачать**](https://github.com/LDProjectTeam/Vellum/releases/latest) · [**🌐 Сайт**](https://ldprojectteam.github.io/Vellum/) · [**🐛 Сообщить о баге**](https://github.com/LDProjectTeam/Vellum/issues)
 
 ### ✨ Возможности
@@ -112,6 +114,8 @@ Vellum/
 
 > Vellum шукає ігри в підключених джерелах, завантажує їх через BitTorrent або HTTP з докачуванням, перевіряє файли за SHA-256 і збирає встановлене в одну бібліотеку.
 
+**Vellum Launcher** — офіційний ігровий лаунчер від **LD Project Team**. Офіційний сайт: **https://ldprojectteam.github.io/Vellum/**.
+
 [**⬇️ Завантажити**](https://github.com/LDProjectTeam/Vellum/releases/latest) · [**🌐 Сайт**](https://ldprojectteam.github.io/Vellum/) · [**🐛 Повідомити про баг**](https://github.com/LDProjectTeam/Vellum/issues)
 
 ### ✨ Можливості
@@ -178,6 +182,8 @@ dotnet test tests/Vellum.Tests/Vellum.Tests.csproj -c Release
 **A Windows launcher that takes a game from catalog search to the Play button**
 
 > Vellum finds games in connected sources, downloads them over BitTorrent or HTTP with resume, verifies files by SHA-256, and keeps everything installed in one library.
+
+**Vellum Launcher** is developed by **LD Project Team**. The official website is **https://ldprojectteam.github.io/Vellum/**.
 
 [**⬇️ Download**](https://github.com/LDProjectTeam/Vellum/releases/latest) · [**🌐 Website**](https://ldprojectteam.github.io/Vellum/) · [**🐛 Report a Bug**](https://github.com/LDProjectTeam/Vellum/issues)
 

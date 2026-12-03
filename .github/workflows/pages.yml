@@ -33,18 +33,61 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
+          GOOGLE_SITE_VERIFICATION: ${{ vars.GOOGLE_SITE_VERIFICATION }}
+          BING_SITE_VERIFICATION: ${{ vars.BING_SITE_VERIFICATION }}
         run: |
           $site = Join-Path $PWD '_site'
           New-Item -ItemType Directory -Path $site | Out-Null
-          $exclude = @('Build-Website.ps1', 'Serve-Website.ps1', 'README.md')
-          Get-ChildItem website -File | Where-Object { $_.Name -notin $exclude } | Copy-Item -Destination $site
-          Copy-Item website/assets -Destination (Join-Path $site 'assets') -Recurse
-          New-Item -ItemType File -Path (Join-Path $site '.nojekyll') | Out-Null
+          $exclude = @('Build-Website.ps1', 'Serve-Website.ps1', 'Test-Website.ps1', 'README.md', 'SEO.md', 'dist')
+          Get-ChildItem website -Force | Where-Object { $_.Name -notin $exclude } | ForEach-Object {
+            Copy-Item -LiteralPath $_.FullName -Destination $site -Recurse -Force
+          }
+          New-Item -ItemType File -Path (Join-Path $site '.nojekyll') -Force | Out-Null
+
+          $required = @(
+            'index.html',
+            'download.html',
+            'changelog.html',
+            'support.html',
+            'robots.txt',
+            'sitemap.xml',
+            'en/index.html',
+            'uk/index.html',
+            'assets/vellum-og.jpg',
+            'assets/vellum-logo.png',
+            'assets/vellum-icon-192.png'
+          )
+          foreach ($relative in $required) {
+            if (-not (Test-Path -LiteralPath (Join-Path $site $relative) -PathType Leaf)) {
+              throw "Missing required site file: $relative"
+            }
+          }
+
+          # Optional verification tags. Set the repository variables in
+          # Settings -> Secrets and variables -> Actions -> Variables.
+          $verificationTags = @()
+          if (-not [string]::IsNullOrWhiteSpace($env:GOOGLE_SITE_VERIFICATION)) {
+            $verificationTags += '<meta name="google-site-verification" content="' + [System.Net.WebUtility]::HtmlEncode($env:GOOGLE_SITE_VERIFICATION.Trim()) + '">'
+          }
+          if (-not [string]::IsNullOrWhiteSpace($env:BING_SITE_VERIFICATION)) {
+            $verificationTags += '<meta name="msvalidate.01" content="' + [System.Net.WebUtility]::HtmlEncode($env:BING_SITE_VERIFICATION.Trim()) + '">'
+          }
+          if ($verificationTags.Count -gt 0) {
+            Get-ChildItem $site -Filter '*.html' -File -Recurse | ForEach-Object {
+              $html = Get-Content -LiteralPath $_.FullName -Raw
+              $missingTags = @($verificationTags | Where-Object { $html -notmatch [regex]::Escape($_) })
+              if ($missingTags.Count -gt 0) {
+                $insert = ($missingTags -join "`n  ")
+                $html = $html -replace '(?i)<head>', "<head>`n  $insert"
+                Set-Content -LiteralPath $_.FullName -Value $html -Encoding utf8
+              }
+            }
+          }
 
           # The installer is not stored in the repository. Point the download
           # section at the latest published release asset when one exists.
           $manifestPath = Join-Path $site 'releases.json'
-          $manifest = Get-Content $manifestPath -Raw | ConvertFrom-Json
+          $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
           $manifest.current.installer = "https://github.com/$env:GITHUB_REPOSITORY/releases/latest"
 
           # releases/latest can briefly point at the previous release right after a
@@ -92,7 +135,24 @@ jobs:
             }
             $manifest.current | Add-Member -NotePropertyName downloads -NotePropertyValue $downloads -Force
           }
-          $manifest | ConvertTo-Json -Depth 6 | Set-Content $manifestPath -Encoding utf8
+          $manifest | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $manifestPath -Encoding utf8
+
+          # Keep the static version fallbacks and JSON-LD softwareVersion in sync
+          # with the release that triggered this deployment.
+          $version = [string]$manifest.current.version
+          if (-not [string]::IsNullOrWhiteSpace($version)) {
+            Get-ChildItem $site -Filter '*.html' -File -Recurse | ForEach-Object {
+              $html = Get-Content -LiteralPath $_.FullName -Raw
+              $updated = $html -replace '(?<![\d.])1\.0\.\d+(?![\d.])', $version
+              if ($updated -ne $html) {
+                Set-Content -LiteralPath $_.FullName -Value $updated -Encoding utf8
+              }
+            }
+          }
+
+      - name: Validate SEO output
+        shell: pwsh
+        run: ./website/Test-Website.ps1 -SiteRoot ./_site
 
       - name: Configure Pages
         uses: actions/configure-pages@v5
@@ -105,3 +165,78 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+      - name: Verify published URLs
+        shell: pwsh
+        run: |
+          $checks = @(
+            @{ Url = 'https://ldprojectteam.github.io/Vellum/'; Contains = 'Vellum Launcher' },
+            @{ Url = 'https://ldprojectteam.github.io/Vellum/download.html'; Contains = 'Vellum' },
+            @{ Url = 'https://ldprojectteam.github.io/Vellum/en/'; Contains = 'Vellum Launcher' },
+            @{ Url = 'https://ldprojectteam.github.io/Vellum/uk/'; Contains = 'Vellum Launcher' },
+            @{ Url = 'https://ldprojectteam.github.io/Vellum/en/download.html'; Contains = 'Download Vellum' },
+            @{ Url = 'https://ldprojectteam.github.io/Vellum/uk/download.html'; Contains = 'Vellum' },
+            @{ Url = 'https://ldprojectteam.github.io/Vellum/robots.txt'; Contains = 'Sitemap:' },
+            @{ Url = 'https://ldprojectteam.github.io/Vellum/sitemap.xml'; Contains = '<urlset' },
+            @{ Url = 'https://ldprojectteam.github.io/Vellum/assets/vellum-og.jpg'; Contains = $null }
+          )
+          foreach ($check in $checks) {
+            $ok = $false
+            for ($attempt = 1; $attempt -le 8; $attempt++) {
+              try {
+                $response = Invoke-WebRequest -Uri $check.Url -UseBasicParsing -TimeoutSec 30
+                if ($response.StatusCode -eq 200) {
+                  if ($null -eq $check.Contains -or $response.Content -like "*$($check.Contains)*") {
+                    $ok = $true
+                    break
+                  }
+                }
+              } catch {
+                Write-Host "Attempt $attempt failed for $($check.Url): $($_.Exception.Message)"
+              }
+              if (-not $ok) { Start-Sleep -Seconds 5 }
+            }
+            if (-not $ok) {
+              throw "Published URL verification failed: $($check.Url)"
+            }
+            Write-Host "Verified $($check.Url)"
+          }
+
+      - name: Submit URLs to IndexNow
+        shell: pwsh
+        run: |
+          $keyFile = Get-ChildItem website -File -Filter '*.txt' |
+            Where-Object { $_.BaseName -match '^[a-f0-9]{32}$' } |
+            Select-Object -First 1
+          if (-not $keyFile) {
+            Write-Warning 'No IndexNow key file found; skipping submission.'
+            return
+          }
+          $key = (Get-Content -LiteralPath $keyFile.FullName -Raw).Trim()
+          $keyLocation = "https://ldprojectteam.github.io/Vellum/$($keyFile.Name)"
+          $urls = @(
+            'https://ldprojectteam.github.io/Vellum/',
+            'https://ldprojectteam.github.io/Vellum/download.html',
+            'https://ldprojectteam.github.io/Vellum/changelog.html',
+            'https://ldprojectteam.github.io/Vellum/support.html',
+            'https://ldprojectteam.github.io/Vellum/en/',
+            'https://ldprojectteam.github.io/Vellum/en/download.html',
+            'https://ldprojectteam.github.io/Vellum/en/changelog.html',
+            'https://ldprojectteam.github.io/Vellum/en/support.html',
+            'https://ldprojectteam.github.io/Vellum/uk/',
+            'https://ldprojectteam.github.io/Vellum/uk/download.html',
+            'https://ldprojectteam.github.io/Vellum/uk/changelog.html',
+            'https://ldprojectteam.github.io/Vellum/uk/support.html'
+          )
+          $body = @{
+            host = 'ldprojectteam.github.io'
+            key = $key
+            keyLocation = $keyLocation
+            urlList = $urls
+          } | ConvertTo-Json -Depth 4
+          try {
+            $response = Invoke-WebRequest -Uri 'https://api.indexnow.org/indexnow' -Method Post -ContentType 'application/json; charset=utf-8' -Body $body -UseBasicParsing -TimeoutSec 30
+            Write-Host "IndexNow responded with HTTP $($response.StatusCode)."
+          } catch {
+            Write-Warning "IndexNow submission failed (non-blocking): $($_.Exception.Message)"
+          }

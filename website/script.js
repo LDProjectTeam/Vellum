@@ -4,7 +4,9 @@
   const intlLocale = locale.lang === 'en' ? 'en-US' : locale.lang === 'ua' ? 'uk-UA' : 'ru-RU';
   const menuButton = document.querySelector('.menu-toggle');
   const navigation = document.querySelector('.main-nav');
-  const DEFAULT_DOWNLOAD_VERSION = '1.0.74';
+  const siteBase = new URL(document.documentElement.dataset.siteBase || './', location.href);
+  const resolveSiteUrl = (value) => new URL(value, siteBase).href;
+  const DEFAULT_DOWNLOAD_VERSION = '1.0.77';
   let releaseData = null;
   let pendingDownloadDialog = false;
   let downloadDialog = null;
@@ -27,18 +29,23 @@
   }
 
   document.querySelectorAll('.language-control').forEach((picker) => {
-    const select = picker.querySelector('[data-language]');
     const trigger = picker.querySelector('[data-language-trigger]');
     const menu = picker.querySelector('.language-menu');
     const options = [...picker.querySelectorAll('[data-language-option]')];
     const currentLabel = picker.querySelector('[data-language-current]');
-    if (!select || !trigger || !menu || options.length === 0) return;
+    if (!trigger || !menu || options.length === 0) return;
 
+    const chooseLabel = locale.lang === 'en' ? 'Choose language' : locale.lang === 'ua' ? 'Вибрати мову' : 'Выбрать язык';
+    const getSelected = () => {
+      const checked = options.find((option) => option.getAttribute('aria-checked') === 'true');
+      if (checked) return checked.dataset.languageOption;
+      return document.documentElement.lang === 'en' ? 'en' : document.documentElement.lang === 'uk' ? 'ua' : 'ru';
+    };
     const syncSelection = () => {
-      const selected = select.value;
+      const selected = getSelected();
       const selectedOption = options.find((option) => option.dataset.languageOption === selected);
-      if (currentLabel) currentLabel.textContent = selected.toUpperCase();
-      trigger.setAttribute('aria-label', `${t('Choose language')}: ${selectedOption?.querySelector('span')?.textContent || selected.toUpperCase()}`);
+      if (currentLabel) currentLabel.textContent = selected === 'ua' ? 'UA' : selected.toUpperCase();
+      trigger.setAttribute('aria-label', `${chooseLabel}: ${selectedOption?.querySelector('span')?.textContent || selected.toUpperCase()} (${selected === 'ua' ? 'UA' : selected.toUpperCase()})`);
       options.forEach((option) => option.setAttribute('aria-checked', String(option.dataset.languageOption === selected)));
     };
     const closeMenu = (restoreFocus = false) => {
@@ -49,7 +56,7 @@
     const openMenu = () => {
       menu.hidden = false;
       trigger.setAttribute('aria-expanded', 'true');
-      options.find((option) => option.dataset.languageOption === select.value)?.focus();
+      options.find((option) => option.dataset.languageOption === getSelected())?.focus();
     };
 
     syncSelection();
@@ -57,15 +64,10 @@
       if (menu.hidden) openMenu();
       else closeMenu();
     });
-    options.forEach((option) => option.addEventListener('click', () => {
-      if (select.value === option.dataset.languageOption) {
-        closeMenu(true);
-        return;
-      }
-      select.value = option.dataset.languageOption;
-      select.dispatchEvent(new Event('change', { bubbles: true }));
+    options.forEach((option) => option.addEventListener('click', (event) => {
+      if (option.getAttribute('aria-checked') === 'true') event.preventDefault();
+      closeMenu();
     }));
-    select.addEventListener('change', syncSelection);
     menu.addEventListener('keydown', (event) => {
       const currentIndex = options.indexOf(document.activeElement);
       let nextIndex = currentIndex;
@@ -97,7 +99,7 @@
   const safeDownloadUrl = (value) => {
     if (!value) return null;
     try {
-      const resolved = new URL(value, location.href);
+      const resolved = new URL(value, siteBase);
       return resolved.protocol === 'http:' || resolved.protocol === 'https:' ? resolved.href : null;
     } catch {
       return null;
@@ -336,7 +338,7 @@
   };
 
   const loadReleaseData = async () => {
-    const response = await fetch('releases.json', { cache: 'no-cache' });
+    const response = await fetch(new URL('releases.json', siteBase).href, { cache: 'no-cache' });
     if (!response.ok) throw new Error(`Release data unavailable (${response.status})`);
     return response.json();
   };
@@ -355,10 +357,10 @@
       element.textContent = current.version;
     });
     document.querySelectorAll('[data-download]').forEach((link) => {
-      link.href = current.installer;
+      link.href = resolveSiteUrl(current.installer);
     });
     const installerLink = document.querySelector('[data-installer]');
-    if (installerLink) installerLink.href = current.installer;
+    if (installerLink) installerLink.href = resolveSiteUrl(current.installer);
 
     document.querySelectorAll('[data-size]').forEach((element) => {
       element.textContent = formatSize(current.sizeBytes);
@@ -378,23 +380,20 @@
     history.replaceChildren();
 
     (data.history || []).forEach((entry, index) => {
-      const row = document.createElement('div');
+      const row = document.createElement('tr');
       row.className = index === 0 ? 'history-row current' : 'history-row';
-      row.setAttribute('role', 'row');
 
+      const versionCell = document.createElement('td');
       const version = document.createElement('strong');
-      version.setAttribute('role', 'cell');
       version.textContent = entry.version;
-      const filename = document.createElement('span');
-      filename.setAttribute('role', 'cell');
-      filename.textContent = entry.filename;
-      const fileTime = document.createElement('span');
-      fileTime.setAttribute('role', 'cell');
-      fileTime.textContent = formatFileTime(entry.fileModifiedUtc);
-      const size = document.createElement('span');
-      size.setAttribute('role', 'cell');
-      size.textContent = formatSize(entry.sizeBytes);
-      row.append(version, filename, fileTime, size);
+      versionCell.append(version);
+      const filenameCell = document.createElement('td');
+      filenameCell.textContent = entry.filename;
+      const fileTimeCell = document.createElement('td');
+      fileTimeCell.textContent = formatFileTime(entry.fileModifiedUtc);
+      const sizeCell = document.createElement('td');
+      sizeCell.textContent = formatSize(entry.sizeBytes);
+      row.append(versionCell, filenameCell, fileTimeCell, sizeCell);
       history.append(row);
     });
 
@@ -411,10 +410,15 @@
     }
     const history = document.querySelector('[data-history]');
     if (history) {
+      const row = document.createElement('tr');
+      const cell = document.createElement('td');
+      cell.colSpan = 4;
       const message = document.createElement('p');
       message.className = 'history-empty';
       message.textContent = t('Не удалось загрузить список сборок. Проверь подключение и обнови страницу.');
-      history.replaceChildren(message);
+      cell.append(message);
+      row.append(cell);
+      history.replaceChildren(row);
     }
     const status = document.querySelector('[data-download-status]');
     if (status) status.textContent = t('Не удалось загрузить сведения о файле. Попробуй обновить страницу.');
