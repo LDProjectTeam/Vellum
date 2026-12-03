@@ -180,6 +180,10 @@ jobs:
             @{ Url = 'https://ldprojectteam.github.io/Vellum/sitemap.xml'; Contains = '<urlset' },
             @{ Url = 'https://ldprojectteam.github.io/Vellum/assets/vellum-og.jpg'; Contains = $null }
           )
+          $googleVerification = Get-ChildItem website -File -Filter 'google*.html' | Select-Object -First 1
+          if ($googleVerification) {
+            $checks += @{ Url = "https://ldprojectteam.github.io/Vellum/$($googleVerification.Name)"; Contains = 'google-site-verification' }
+          }
           foreach ($check in $checks) {
             $ok = $false
             for ($attempt = 1; $attempt -le 8; $attempt++) {

@@ -83,7 +83,7 @@ foreach ($keyFile in $keyFiles) {
     }
 }
 
-$htmlFiles = @(Get-ChildItem -LiteralPath $site -Recurse -File -Filter '*.html' | Sort-Object FullName)
+$htmlFiles = @(Get-ChildItem -LiteralPath $site -Recurse -File -Filter '*.html' | Where-Object { $_.Name -notmatch '^google[0-9a-f]+\.html$' } | Sort-Object FullName)
 if ($htmlFiles.Count -eq 0) {
     throw "No HTML files found under $site"
 }
