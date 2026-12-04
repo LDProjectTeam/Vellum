@@ -25,6 +25,9 @@ namespace Vellum.App.ViewModels
 
         private GameDefinition _definition;
         private GameInstallation _installation;
+        private GameReleaseCandidate? _releaseCandidate;
+        private DateTime _officialGameReleaseDate = DateTime.MinValue;
+        private DateTime _gameReleaseDateSortKey = DateTime.MinValue;
         private DownloadProgress? _progress;
         private CancellationTokenSource? _cts;
         private bool _isActionBusy;
@@ -44,7 +47,20 @@ namespace Vellum.App.ViewModels
         private bool _isTaskDetailsExpanded;
         private bool _wasActiveThisSession;
 
-        public GameReleaseCandidate? ReleaseCandidate { get; set; }
+        public GameReleaseCandidate? ReleaseCandidate
+        {
+            get => _releaseCandidate;
+            set
+            {
+                if (ReferenceEquals(_releaseCandidate, value))
+                    return;
+
+                _releaseCandidate = value;
+                OnPropertyChanged(nameof(RepackReleaseDateSortKey));
+                OnPropertyChanged(nameof(HasRepackReleaseDate));
+                RefreshGameReleaseDateSortKey();
+            }
+        }
 
         public GameCardViewModel(
             GameDefinition definition,
@@ -87,6 +103,7 @@ namespace Vellum.App.ViewModels
             UninstallCommand = new AsyncRelayCommand(UninstallAsync, () => !IsBusy && (State == InstallState.Installed || State == InstallState.UpdateAvailable || State == InstallState.Error));
             OpenFolderCommand = new RelayCommand(OpenFolder, () => State == InstallState.Installed || State == InstallState.UpdateAvailable);
             OpenDetailsCommand = new RelayCommand(OpenDetails);
+            RefreshGameReleaseDateSortKey();
             if (IsDownloadQueueItem)
                 _ = EnsureArtworkLoadedAsync(requireBanner: true, priority: ArtworkPriority.Visible);
         }
@@ -167,6 +184,7 @@ namespace Vellum.App.ViewModels
             UninstallCommand = new AsyncRelayCommand(UninstallAsync, () => !IsBusy && (State == InstallState.Installed || State == InstallState.UpdateAvailable || State == InstallState.Error));
             OpenFolderCommand = new RelayCommand(OpenFolder, () => State == InstallState.Installed || State == InstallState.UpdateAvailable);
             OpenDetailsCommand = new RelayCommand(OpenDetails);
+            RefreshGameReleaseDateSortKey();
             if (IsDownloadQueueItem)
                 _ = EnsureArtworkLoadedAsync(requireBanner: true, priority: ArtworkPriority.Visible);
         }
@@ -386,8 +404,24 @@ namespace Vellum.App.ViewModels
         }
         public int PopularityScore => ReleaseCandidate?.Seeders ?? 0;
         public int ActiveDownloadsScore => ReleaseCandidate?.Leechers ?? 0;
+        /// <summary>Tracker publish date, used only by the discovery/catalog ordering.</summary>
         public DateTime ReleaseDateSortKey => ReleaseCandidate?.PublishDate ??
             (DateTime.TryParse(_definition.ReleaseDate, out var releaseDate) ? releaseDate : DateTime.MinValue);
+        /// <summary>
+        /// Official release date of the game itself. Never falls back to the
+        /// repack/portable publish date, so "newest games" does not simply show
+        /// old games that were re-uploaded yesterday.
+        /// </summary>
+        public DateTime GameReleaseDateSortKey => _gameReleaseDateSortKey;
+        /// <summary>Known game release dates stay above unknown entries in both directions.</summary>
+        public bool HasGameReleaseDate => _gameReleaseDateSortKey != DateTime.MinValue;
+        /// <summary>
+        /// Publication date of this specific repack/portable release. Unlike
+        /// <see cref="ReleaseDateSortKey"/> it never falls back to the catalog
+        /// game date, so the two date sorts stay independent.
+        /// </summary>
+        public DateTime RepackReleaseDateSortKey => ReleaseCandidate?.PublishDate ?? DateTime.MinValue;
+        public bool HasRepackReleaseDate => ReleaseCandidate?.PublishDate != null;
         public string SizeDisplay => PathHelper.FormatBytes(_definition.SizeBytes);
         public string DownloadSizeDisplay => PathHelper.FormatBytes(_definition.DownloadSizeBytes);
         /// <summary>Installed size for the library summary; a measured size wins over the catalog estimate.</summary>
@@ -771,6 +805,7 @@ namespace Vellum.App.ViewModels
 
                     await dispatcher.InvokeAsync(() =>
                     {
+                        SetOfficialReleaseDate(artwork.OfficialReleaseDate);
                         if ((replaceCachedArtwork || string.IsNullOrWhiteSpace(CoverUrl))
                             && !string.IsNullOrWhiteSpace(artwork.CoverPath))
                             CoverUrl = artwork.CoverPath;
@@ -1160,6 +1195,35 @@ namespace Vellum.App.ViewModels
         public string TimeRemainingText => State == InstallState.Downloading && !IsQueued && _progress != null && _progress.SecondsRemaining > 0
             ? LocalizationManager.GetString("TimeRemainingFormat", PathHelper.FormatTimeRemaining(_progress.SecondsRemaining))
             : string.Empty;
+
+        private void SetOfficialReleaseDate(string? officialReleaseDate)
+        {
+            var parsed = GameReleaseDateHelper.Parse(officialReleaseDate);
+            if (parsed is not DateTime value || value == _officialGameReleaseDate)
+                return;
+
+            _officialGameReleaseDate = value;
+            RefreshGameReleaseDateSortKey();
+        }
+
+        private void RefreshGameReleaseDateSortKey()
+        {
+            if (_definition == null)
+                return;
+
+            var resolved = GameReleaseDateHelper.Resolve(
+                    _officialGameReleaseDate == DateTime.MinValue ? null : _officialGameReleaseDate,
+                    _definition.ReleaseDate,
+                    ReleaseCandidate?.RawTitle)
+                ?? DateTime.MinValue;
+
+            if (resolved == _gameReleaseDateSortKey)
+                return;
+
+            _gameReleaseDateSortKey = resolved;
+            OnPropertyChanged(nameof(GameReleaseDateSortKey));
+            OnPropertyChanged(nameof(HasGameReleaseDate));
+        }
 
         public void NotifyLocalizationChanged()
         {

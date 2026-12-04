@@ -56,10 +56,18 @@ namespace Vellum.App.ViewModels
         // current UI language never decides which tab/sort is active.
         private const string TrendingTab = "Trending";
         private const string TopDownloadsTab = "TopDownloads";
+        private const string ReleaseDateTab = "ReleaseDate";
+        private const string RepackDateTab = "RepackDate";
         private const string AlphabeticalTab = "Alphabetical";
+        private const string ReleaseDateNewest = "Newest";
+        private const string ReleaseDateOldest = "Oldest";
         private const string SortByName = "Name";
         private const string SortBySize = "Size";
         private const string SortByStatus = "Status";
+        private const string SortByReleaseDateNewest = "ReleaseDateNewest";
+        private const string SortByReleaseDateOldest = "ReleaseDateOldest";
+        private const string SortByRepackDateNewest = "RepackDateNewest";
+        private const string SortByRepackDateOldest = "RepackDateOldest";
         private const string LibraryFilterAll = "All";
         private const string LibraryFilterInstalled = "Installed";
         private const string LibraryFilterDownloads = "Downloads";
@@ -124,6 +132,7 @@ namespace Vellum.App.ViewModels
                 OnPropertyChanged(nameof(SectionTitle));
                 OnPropertyChanged(nameof(CurrentPageTitle));
                 OnPropertyChanged(nameof(TimeGreeting));
+                OnPropertyChanged(nameof(CatalogReleaseDateOrderLabel));
                 foreach (var gameCard in AllGameCards)
                     gameCard.NotifyLocalizationChanged();
             };
@@ -143,6 +152,7 @@ namespace Vellum.App.ViewModels
             });
             ExecuteOnlineSearchCommand = new AsyncRelayCommand(() => ExecuteOnlineSearchAsync(SearchQuery));
             SetDiscoveryTabCommand = new RelayCommand(parameter => SetDiscoveryTab(parameter?.ToString() ?? TrendingTab));
+            ToggleReleaseDateOrderCommand = new RelayCommand(ToggleReleaseDateOrder);
             LoadMoreCatalogGamesCommand = new AsyncRelayCommand(LoadMoreCatalogGamesAsync, CanLoadMoreCatalogGames);
             SurpriseMeCommand = new RelayCommand(ShowSurpriseGame);
             PreviousFeaturedGameCommand = new RelayCommand(_ => ChangeFeaturedGame(-1, true), _ => _featuredGames.Count > 1);
@@ -178,6 +188,11 @@ namespace Vellum.App.ViewModels
             _libraryView.LiveFilteringProperties.Add(nameof(GameCardViewModel.IsDownloading));
             _libraryView.LiveFilteringProperties.Add(nameof(GameCardViewModel.IsPaused));
             _libraryView.LiveFilteringProperties.Add(nameof(GameCardViewModel.State));
+            _libraryView.IsLiveSorting = true;
+            _libraryView.LiveSortingProperties.Add(nameof(GameCardViewModel.GameReleaseDateSortKey));
+            _libraryView.LiveSortingProperties.Add(nameof(GameCardViewModel.HasGameReleaseDate));
+            _libraryView.LiveSortingProperties.Add(nameof(GameCardViewModel.RepackReleaseDateSortKey));
+            _libraryView.LiveSortingProperties.Add(nameof(GameCardViewModel.HasRepackReleaseDate));
 
             // The sidebar keeps the full library visible: the page filters only
             // change the main grid, while search stays shared between both.
@@ -219,6 +234,7 @@ namespace Vellum.App.ViewModels
         public RelayCommand ClearLibraryFiltersCommand { get; }
         public AsyncRelayCommand ExecuteOnlineSearchCommand { get; }
         public RelayCommand SetDiscoveryTabCommand { get; }
+        public RelayCommand ToggleReleaseDateOrderCommand { get; }
         public AsyncRelayCommand LoadMoreCatalogGamesCommand { get; }
         public RelayCommand SurpriseMeCommand { get; }
         public RelayCommand PreviousFeaturedGameCommand { get; }
@@ -474,6 +490,8 @@ namespace Vellum.App.ViewModels
                 return SelectedDiscoveryTab switch
                 {
                     TopDownloadsTab => LocalizationManager.GetString("SectionTopDownloads"),
+                    ReleaseDateTab => LocalizationManager.GetString("SectionReleaseDate"),
+                    RepackDateTab => LocalizationManager.GetString("SectionRepackDate"),
                     AlphabeticalTab => LocalizationManager.GetString("SectionAlphabetical"),
                     _ => LocalizationManager.GetString("SectionTrending")
                 };
@@ -490,8 +508,36 @@ namespace Vellum.App.ViewModels
                 if (SetProperty(ref _selectedDiscoveryTab, value))
                 {
                     OnPropertyChanged(nameof(SectionTitle));
+                    OnPropertyChanged(nameof(IsDateSortTabActive));
                 }
             }
+        }
+
+        public bool IsDateSortTabActive => SelectedDiscoveryTab is ReleaseDateTab or RepackDateTab;
+
+        private string _catalogReleaseDateOrder = ReleaseDateNewest;
+        public string CatalogReleaseDateOrder
+        {
+            get => _catalogReleaseDateOrder;
+            private set
+            {
+                if (SetProperty(ref _catalogReleaseDateOrder, value))
+                    OnPropertyChanged(nameof(CatalogReleaseDateOrderLabel));
+            }
+        }
+
+        public string CatalogReleaseDateOrderLabel => CatalogReleaseDateOrder == ReleaseDateOldest
+            ? LocalizationManager.GetString("SortOldestFirst")
+            : LocalizationManager.GetString("SortNewestFirst");
+
+        private void ToggleReleaseDateOrder()
+        {
+            CatalogReleaseDateOrder = CatalogReleaseDateOrder == ReleaseDateNewest
+                ? ReleaseDateOldest
+                : ReleaseDateNewest;
+
+            if (IsDateSortTabActive)
+                SetDiscoveryTab(SelectedDiscoveryTab);
         }
 
         private void SetDiscoveryTab(string tab)
@@ -507,6 +553,27 @@ namespace Vellum.App.ViewModels
             }
             else if (tab == AlphabeticalTab)
             {
+                _catalogView.SortDescriptions.Add(new SortDescription(nameof(GameCardViewModel.Name), ListSortDirection.Ascending));
+            }
+            else if (tab == ReleaseDateTab)
+            {
+                // Newest or oldest games first, ordered by the game's own release
+                // date. Tracker PublishDate (repack/portable upload date) is never used.
+                var direction = CatalogReleaseDateOrder == ReleaseDateOldest
+                    ? ListSortDirection.Ascending
+                    : ListSortDirection.Descending;
+                _catalogView.SortDescriptions.Add(new SortDescription(nameof(GameCardViewModel.HasGameReleaseDate), ListSortDirection.Descending));
+                _catalogView.SortDescriptions.Add(new SortDescription(nameof(GameCardViewModel.GameReleaseDateSortKey), direction));
+                _catalogView.SortDescriptions.Add(new SortDescription(nameof(GameCardViewModel.Name), ListSortDirection.Ascending));
+            }
+            else if (tab == RepackDateTab)
+            {
+                // Newest or oldest repack/portable uploads first.
+                var direction = CatalogReleaseDateOrder == ReleaseDateOldest
+                    ? ListSortDirection.Ascending
+                    : ListSortDirection.Descending;
+                _catalogView.SortDescriptions.Add(new SortDescription(nameof(GameCardViewModel.HasRepackReleaseDate), ListSortDirection.Descending));
+                _catalogView.SortDescriptions.Add(new SortDescription(nameof(GameCardViewModel.RepackReleaseDateSortKey), direction));
                 _catalogView.SortDescriptions.Add(new SortDescription(nameof(GameCardViewModel.Name), ListSortDirection.Ascending));
             }
             else if (tab == TrendingTab)
@@ -1937,6 +2004,26 @@ namespace Vellum.App.ViewModels
                     break;
                 case SortByStatus:
                     _libraryView.SortDescriptions.Add(new SortDescription(nameof(GameCardViewModel.State), ListSortDirection.Ascending));
+                    break;
+                case SortByReleaseDateNewest:
+                    _libraryView.SortDescriptions.Add(new SortDescription(nameof(GameCardViewModel.HasGameReleaseDate), ListSortDirection.Descending));
+                    _libraryView.SortDescriptions.Add(new SortDescription(nameof(GameCardViewModel.GameReleaseDateSortKey), ListSortDirection.Descending));
+                    _libraryView.SortDescriptions.Add(new SortDescription(nameof(GameCardViewModel.Name), ListSortDirection.Ascending));
+                    break;
+                case SortByReleaseDateOldest:
+                    _libraryView.SortDescriptions.Add(new SortDescription(nameof(GameCardViewModel.HasGameReleaseDate), ListSortDirection.Descending));
+                    _libraryView.SortDescriptions.Add(new SortDescription(nameof(GameCardViewModel.GameReleaseDateSortKey), ListSortDirection.Ascending));
+                    _libraryView.SortDescriptions.Add(new SortDescription(nameof(GameCardViewModel.Name), ListSortDirection.Ascending));
+                    break;
+                case SortByRepackDateNewest:
+                    _libraryView.SortDescriptions.Add(new SortDescription(nameof(GameCardViewModel.HasRepackReleaseDate), ListSortDirection.Descending));
+                    _libraryView.SortDescriptions.Add(new SortDescription(nameof(GameCardViewModel.RepackReleaseDateSortKey), ListSortDirection.Descending));
+                    _libraryView.SortDescriptions.Add(new SortDescription(nameof(GameCardViewModel.Name), ListSortDirection.Ascending));
+                    break;
+                case SortByRepackDateOldest:
+                    _libraryView.SortDescriptions.Add(new SortDescription(nameof(GameCardViewModel.HasRepackReleaseDate), ListSortDirection.Descending));
+                    _libraryView.SortDescriptions.Add(new SortDescription(nameof(GameCardViewModel.RepackReleaseDateSortKey), ListSortDirection.Ascending));
+                    _libraryView.SortDescriptions.Add(new SortDescription(nameof(GameCardViewModel.Name), ListSortDirection.Ascending));
                     break;
                 case SortByName:
                 default:

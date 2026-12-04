@@ -22,6 +22,9 @@
     <sys:String x:Key="ActionDetails">Details</sys:String>
     <sys:String x:Key="TabTrending">Trending</sys:String>
     <sys:String x:Key="TabTopDownloads">Top downloads</sys:String>
+    <sys:String x:Key="TabReleaseDate">By release date</sys:String>
+    <sys:String x:Key="TabRepackDate">By repack date</sys:String>
+    <sys:String x:Key="TabRepackDateHint">Repack or portable upload date</sys:String>
     <sys:String x:Key="TabAlphabetical">Alphabetical</sys:String>
     <sys:String x:Key="TabSurprise">Surprise me</sys:String>
     <sys:String x:Key="SurpriseCaseTitle">MYSTERY CASE</sys:String>
@@ -30,6 +33,8 @@
     <sys:String x:Key="ActionRefresh">Refresh</sys:String>
     <sys:String x:Key="SectionTrending">Trending</sys:String>
     <sys:String x:Key="SectionTopDownloads">Most downloaded</sys:String>
+    <sys:String x:Key="SectionReleaseDate">Games by release date</sys:String>
+    <sys:String x:Key="SectionRepackDate">Games by repack date</sys:String>
     <sys:String x:Key="SectionAlphabetical">Games A–Z</sys:String>
     <sys:String x:Key="SearchResultsFormat">Search results: “{0}”</sys:String>
     <sys:String x:Key="SearchUpdating">Updating search results…</sys:String>
@@ -170,6 +175,13 @@
     <sys:String x:Key="SettingsSortName">Name</sys:String>
     <sys:String x:Key="SettingsSortSize">Size</sys:String>
     <sys:String x:Key="SettingsSortStatus">Status</sys:String>
+    <sys:String x:Key="SettingsSortReleaseDateNewest">Release date: newest</sys:String>
+    <sys:String x:Key="SettingsSortReleaseDateOldest">Release date: oldest</sys:String>
+    <sys:String x:Key="SettingsSortRepackDateNewest">Repack date: newest</sys:String>
+    <sys:String x:Key="SettingsSortRepackDateOldest">Repack date: oldest</sys:String>
+    <sys:String x:Key="SortNewestFirst">Newest first</sys:String>
+    <sys:String x:Key="SortOldestFirst">Oldest first</sys:String>
+    <sys:String x:Key="SortDirectionHint">Switch sort order</sys:String>
     <sys:String x:Key="CardInstall">Install</sys:String>
     <sys:String x:Key="CardPlay">Play</sys:String>
     <sys:String x:Key="CardUpdate">Update</sys:String>

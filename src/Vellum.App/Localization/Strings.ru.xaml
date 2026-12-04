@@ -22,6 +22,9 @@
     <sys:String x:Key="ActionDetails">Подробнее</sys:String>
     <sys:String x:Key="TabTrending">В тренде</sys:String>
     <sys:String x:Key="TabTopDownloads">Топ загрузок</sys:String>
+    <sys:String x:Key="TabReleaseDate">По дате выхода</sys:String>
+    <sys:String x:Key="TabRepackDate">По дате репака</sys:String>
+    <sys:String x:Key="TabRepackDateHint">Дата публикации репака или портатива</sys:String>
     <sys:String x:Key="TabAlphabetical">По алфавиту</sys:String>
     <sys:String x:Key="TabSurprise">Сюрприз</sys:String>
     <sys:String x:Key="SurpriseCaseTitle">КЕЙС-СЮРПРИЗ</sys:String>
@@ -30,6 +33,8 @@
     <sys:String x:Key="ActionRefresh">Обновить</sys:String>
     <sys:String x:Key="SectionTrending">В тренде</sys:String>
     <sys:String x:Key="SectionTopDownloads">Топ загрузок за всё время</sys:String>
+    <sys:String x:Key="SectionReleaseDate">Игры по дате выхода</sys:String>
+    <sys:String x:Key="SectionRepackDate">Игры по дате репака</sys:String>
     <sys:String x:Key="SectionAlphabetical">Игры по алфавиту</sys:String>
     <sys:String x:Key="SearchResultsFormat">Результаты поиска: «{0}»</sys:String>
     <sys:String x:Key="SearchUpdating">Обновляю результаты поиска…</sys:String>
@@ -170,6 +175,13 @@
     <sys:String x:Key="SettingsSortName">Название</sys:String>
     <sys:String x:Key="SettingsSortSize">Размер</sys:String>
     <sys:String x:Key="SettingsSortStatus">Статус</sys:String>
+    <sys:String x:Key="SettingsSortReleaseDateNewest">Дата выхода: новые</sys:String>
+    <sys:String x:Key="SettingsSortReleaseDateOldest">Дата выхода: старые</sys:String>
+    <sys:String x:Key="SettingsSortRepackDateNewest">Дата репака: новые</sys:String>
+    <sys:String x:Key="SettingsSortRepackDateOldest">Дата репака: старые</sys:String>
+    <sys:String x:Key="SortNewestFirst">Сначала новые</sys:String>
+    <sys:String x:Key="SortOldestFirst">Сначала старые</sys:String>
+    <sys:String x:Key="SortDirectionHint">Переключить порядок сортировки</sys:String>
     <sys:String x:Key="CardInstall">Установить</sys:String>
     <sys:String x:Key="CardPlay">Играть</sys:String>
     <sys:String x:Key="CardUpdate">Обновить</sys:String>
