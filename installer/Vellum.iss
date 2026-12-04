@@ -1,6 +1,6 @@
 #define AppName "Vellum"
 #ifndef AppVersion
-  #define AppVersion "1.0.78"
+  #define AppVersion "1.0.79"
 #endif
 #define AppExeName "Vellum.exe"
 #define BootstrapperExeName "Bootstrapper\Vellum.Bootstrapper.exe"
