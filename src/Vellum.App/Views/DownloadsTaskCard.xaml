@@ -275,7 +275,7 @@
 
                                                 <StackPanel Grid.Column="0">
                                                     <TextBlock Text="{DynamicResource DownloadReceived}"
-                                                               FontSize="9.5" FontWeight="SemiBold"
+                                                               FontSize="10.5" FontWeight="SemiBold"
                                                                Foreground="{StaticResource TextSecondaryBrush}" />
                                                     <TextBlock Text="{Binding ProgressText}"
                                                                Margin="0,3,0,0"
@@ -285,7 +285,7 @@
 
                                                 <StackPanel Grid.Column="1">
                                                     <TextBlock Text="{DynamicResource DownloadSpeed}"
-                                                               FontSize="9.5" FontWeight="SemiBold"
+                                                               FontSize="10.5" FontWeight="SemiBold"
                                                                Foreground="{StaticResource TextSecondaryBrush}" />
                                                     <TextBlock Text="{Binding DownloadSpeedDisplay}"
                                                                Margin="0,3,0,0"
@@ -295,7 +295,7 @@
 
                                                 <StackPanel Grid.Column="2">
                                                     <TextBlock Text="{DynamicResource DownloadUpload}"
-                                                               FontSize="9.5" FontWeight="SemiBold"
+                                                               FontSize="10.5" FontWeight="SemiBold"
                                                                Foreground="{StaticResource TextSecondaryBrush}" />
                                                     <TextBlock Text="{Binding UploadSpeedText}"
                                                                Margin="0,3,0,0"
@@ -305,7 +305,7 @@
 
                                                 <StackPanel Grid.Column="3">
                                                     <TextBlock Text="{DynamicResource DownloadRemaining}"
-                                                               FontSize="9.5" FontWeight="SemiBold"
+                                                               FontSize="10.5" FontWeight="SemiBold"
                                                                Foreground="{StaticResource TextSecondaryBrush}" />
                                                     <TextBlock Text="{Binding RemainingTimeDisplay}"
                                                                Margin="0,3,0,0"
@@ -315,7 +315,7 @@
 
                                                 <StackPanel Grid.Column="4">
                                                     <TextBlock Text="{DynamicResource DownloadPeers}"
-                                                               FontSize="9.5" FontWeight="SemiBold"
+                                                               FontSize="10.5" FontWeight="SemiBold"
                                                                Foreground="{StaticResource TextSecondaryBrush}" />
                                                     <TextBlock Text="{Binding PeersDisplay}"
                                                                Margin="0,3,0,0"
@@ -354,7 +354,7 @@
                                                                           StrokeThickness="1.6" />
                                                                 </Viewbox>
                                                                 <TextBlock Text="{DynamicResource DownloadFolder}"
-                                                                           FontSize="9.5" FontWeight="SemiBold"
+                                                                           FontSize="10.5" FontWeight="SemiBold"
                                                                            Foreground="{StaticResource TextSecondaryBrush}"
                                                                            Margin="0,0,7,0"
                                                                            VerticalAlignment="Center" />
@@ -477,7 +477,7 @@
 
                                                 <StackPanel Grid.Column="0">
                                                     <TextBlock Text="{DynamicResource DownloadProtocolLabel}"
-                                                               FontSize="9.5" FontWeight="SemiBold"
+                                                               FontSize="10.5" FontWeight="SemiBold"
                                                                Foreground="{StaticResource TextSecondaryBrush}" />
                                                     <TextBlock Text="{Binding SourceProtocolDisplay}"
                                                                Margin="0,3,0,0" FontSize="11.5"
@@ -486,7 +486,7 @@
 
                                                 <StackPanel Grid.Column="1">
                                                     <TextBlock Text="{DynamicResource DownloadPackageTypeLabel}"
-                                                               FontSize="9.5" FontWeight="SemiBold"
+                                                               FontSize="10.5" FontWeight="SemiBold"
                                                                Foreground="{StaticResource TextSecondaryBrush}" />
                                                     <TextBlock Text="{Binding VersionTypeDisplay}"
                                                                Margin="0,3,0,0" FontSize="11.5"
@@ -495,7 +495,7 @@
 
                                                 <StackPanel Grid.Column="2" Margin="0,0,12,0">
                                                     <TextBlock Text="{DynamicResource DownloadTargetInstallPath}"
-                                                               FontSize="9.5" FontWeight="SemiBold"
+                                                               FontSize="10.5" FontWeight="SemiBold"
                                                                Foreground="{StaticResource TextSecondaryBrush}" />
                                                     <TextBlock Text="{Binding InstallPath}"
                                                                Margin="0,3,0,0" FontSize="11.5"

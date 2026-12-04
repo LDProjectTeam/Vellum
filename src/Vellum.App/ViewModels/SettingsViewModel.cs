@@ -1103,7 +1103,7 @@ namespace Vellum.App.ViewModels
                 LauncherUpdatePhase.UpdateAvailable => string.Format(
                     LocalizationManager.GetStringOrFallback(
                         "SettingsLauncherUpdateAvailableFormat", "Version {0} is available."),
-                    status.AvailableVersion ?? "вЂ”"),
+                    status.AvailableVersion ?? "—"),
                 LauncherUpdatePhase.Downloading => string.Format(
                     LocalizationManager.GetStringOrFallback(
                         "SettingsLauncherUpdateDownloadingFormat", "Downloading updateвЂ¦ {0}%"),

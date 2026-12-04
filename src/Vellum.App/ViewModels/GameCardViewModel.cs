@@ -438,10 +438,10 @@ namespace Vellum.App.ViewModels
             : 0;
         public string DownloadSpeedDisplay => CurrentDownloadSpeedBps > 0
             ? LocalizationManager.GetString("SpeedUnitFormat", PathHelper.FormatBytes(CurrentDownloadSpeedBps))
-            : "вЂ”";
+            : "—";
         public string UploadSpeedText => CurrentUploadSpeedBps > 0
             ? LocalizationManager.GetString("SpeedUnitFormat", PathHelper.FormatBytes(CurrentUploadSpeedBps))
-            : "вЂ”";
+            : "—";
         public string PeersDisplay
         {
             get
@@ -459,13 +459,13 @@ namespace Vellum.App.ViewModels
                 if (ReleaseCandidate?.Seeders > 0 && (IsDownloading || IsPaused || IsError))
                     return $"0 ({ReleaseCandidate.Seeders})";
 
-                return "вЂ”";
+                return "—";
             }
         }
 
         public string RemainingTimeDisplay => State == InstallState.Downloading && !IsQueued && _progress != null && _progress.SecondsRemaining > 0
             ? PathHelper.FormatTimeRemaining(_progress.SecondsRemaining)
-            : "вЂ”";
+            : "—";
 
         public bool IsTaskDetailsExpanded
         {
@@ -888,7 +888,7 @@ namespace Vellum.App.ViewModels
         public long UpdateDownloadSizeBytes => _installation?.UpdateDownloadSizeBytes ?? 0;
         public string UpdateSizeDisplay => UpdateDownloadSizeBytes > 0
             ? PathHelper.FormatBytes(UpdateDownloadSizeBytes)
-            : "вЂ”";
+            : "—";
         public int UpdateChangedFiles => _installation?.UpdateChangedFiles ?? 0;
         public int UpdateAddedFiles => _installation?.UpdateAddedFiles ?? 0;
         public int UpdateDeletedFiles => _installation?.UpdateDeletedFiles ?? 0;
@@ -1184,7 +1184,7 @@ namespace Vellum.App.ViewModels
                     return $"{PathHelper.FormatBytes(downloaded)} / {PathHelper.FormatBytes(total)}";
                 if (downloaded > 0)
                     return PathHelper.FormatBytes(downloaded);
-                return "вЂ”";
+                return "—";
             }
         }
 
