@@ -1,33 +1,33 @@
 ﻿{
     "generatedFrom":  "src/Vellum.App/Vellum.App.csproj and artifacts/installer",
     "current":  {
-                    "version":  "1.0.79",
-                    "installer":  "downloads/Vellum-Setup-1.0.79-win-x64.exe",
-                    "filename":  "Vellum-Setup-1.0.79-win-x64.exe",
-                    "sizeBytes":  134012363,
-                    "fileModifiedUtc":  "2026-12-04T20:28:33Z",
+                    "version":  "1.0.80",
+                    "installer":  "downloads/Vellum-Setup-1.0.80-win-x64.exe",
+                    "filename":  "Vellum-Setup-1.0.80-win-x64.exe",
+                    "sizeBytes":  134016166,
+                    "fileModifiedUtc":  "2026-12-09T05:16:39Z",
                     "releaseDate":  null,
                     "architecture":  "x64",
                     "os":  "Windows 10 build 18362 or later; Windows 11",
                     "downloads":  {
                                       "installer":  {
-                                                        "filename":  "Vellum-Setup-1.0.79-win-x64.exe",
-                                                        "sizeBytes":  134012363,
-                                                        "url":  "downloads/Vellum-Setup-1.0.79-win-x64.exe"
+                                                        "filename":  "Vellum-Setup-1.0.80-win-x64.exe",
+                                                        "sizeBytes":  134016166,
+                                                        "url":  "downloads/Vellum-Setup-1.0.80-win-x64.exe"
                                                     },
                                       "msi":  {
-                                                  "filename":  "Vellum-1.0.79-win-x64.msi",
-                                                  "sizeBytes":  143979536,
-                                                  "url":  "downloads/Vellum-1.0.79-win-x64.msi"
+                                                  "filename":  "Vellum-1.0.80-win-x64.msi",
+                                                  "sizeBytes":  143971344,
+                                                  "url":  "downloads/Vellum-1.0.80-win-x64.msi"
                                               },
                                       "portable":  {
-                                                       "filename":  "Vellum-Portable-1.0.79-win-x64.zip",
-                                                       "sizeBytes":  160577242,
-                                                       "url":  "downloads/Vellum-Portable-1.0.79-win-x64.zip"
+                                                       "filename":  "Vellum-Portable-1.0.80-win-x64.zip",
+                                                       "sizeBytes":  160578142,
+                                                       "url":  "downloads/Vellum-Portable-1.0.80-win-x64.zip"
                                                    },
                                       "migrator":  {
                                                        "filename":  "Vellum-Migrator.exe",
-                                                       "sizeBytes":  71875119,
+                                                       "sizeBytes":  71875120,
                                                        "url":  "downloads/Vellum-Migrator.exe"
                                                    },
                                       "checksums":  {
@@ -38,6 +38,12 @@
                                   }
                 },
     "history":  [
+                    {
+                        "version":  "1.0.80",
+                        "filename":  "Vellum-Setup-1.0.80-win-x64.exe",
+                        "sizeBytes":  134016166,
+                        "fileModifiedUtc":  "2026-12-09T05:16:39Z"
+                    },
                     {
                         "version":  "1.0.79",
                         "filename":  "Vellum-Setup-1.0.79-win-x64.exe",
@@ -91,13 +97,7 @@
                         "filename":  "Vellum-Setup-1.0.71-win-x64.exe",
                         "sizeBytes":  133988606,
                         "fileModifiedUtc":  "2026-11-27T19:01:40Z"
-                    },
-                    {
-                        "version":  "1.0.70",
-                        "filename":  "Vellum-Setup-1.0.70-win-x64.exe",
-                        "sizeBytes":  63689019,
-                        "fileModifiedUtc":  "2026-11-26T17:40:20Z"
                     }
                 ],
-    "historyCount":  12
+    "historyCount":  13
 }
