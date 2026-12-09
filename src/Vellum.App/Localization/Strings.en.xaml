@@ -139,6 +139,7 @@
     <sys:String x:Key="SettingsRestoreOnGameExitDescription">Automatically brings the launcher window back after your game session ends.</sys:String>
     <sys:String x:Key="TrayOpen">Open launcher</sys:String>
     <sys:String x:Key="TrayExit">Exit launcher</sys:String>
+    <sys:String x:Key="TrayMenuStatus">Launcher is running</sys:String>
     <sys:String x:Key="SettingsDownloadLimit">Download speed limit</sys:String>
     <sys:String x:Key="SettingsUploadLimit">Upload speed limit (torrent)</sys:String>
     <sys:String x:Key="SettingsUnlimited">0 = unlimited (MB/s)</sys:String>

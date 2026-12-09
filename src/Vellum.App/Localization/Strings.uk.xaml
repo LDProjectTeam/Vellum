@@ -139,6 +139,7 @@
     <sys:String x:Key="SettingsRestoreOnGameExitDescription">Автоматично повертає вікно лаунчера на екран після завершення ігрової сесії.</sys:String>
     <sys:String x:Key="TrayOpen">Відкрити лаунчер</sys:String>
     <sys:String x:Key="TrayExit">Вийти з лаунчера</sys:String>
+    <sys:String x:Key="TrayMenuStatus">Лаунчер працює</sys:String>
     <sys:String x:Key="SettingsDownloadLimit">Обмеження швидкості завантаження</sys:String>
     <sys:String x:Key="SettingsUploadLimit">Обмеження швидкості віддавання (торент)</sys:String>
     <sys:String x:Key="SettingsUnlimited">0 = без обмежень (МБ/с)</sys:String>

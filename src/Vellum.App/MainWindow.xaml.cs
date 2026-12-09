@@ -37,6 +37,7 @@ namespace Vellum.App
             ITaskbarProgressService taskbarProgress)
         {
             InitializeComponent();
+            TrayIcon.LeftClickCommand = new RelayCommand(ShowFromTray);
             TrayIcon.DoubleClickCommand = new RelayCommand(ShowFromTray);
             PreviewKeyDown += MainWindow_PreviewKeyDown;
             _viewModel = viewModel;
@@ -111,7 +112,6 @@ namespace Vellum.App
                 {
                     e.Cancel = true;
                     _isExiting = false;
-                    TrayIcon.Visibility = Visibility.Visible;
                     if (!IsVisible)
                         Show();
                     Activate();
@@ -219,14 +219,12 @@ namespace Vellum.App
         {
             // No forced GC / working-set trim here: it caused a visible stall on restore
             // and the OS already trims pages of a background process under pressure.
-            TrayIcon.Visibility = Visibility.Visible;
             Hide();
         }
 
         private void ShowFromTray()
         {
             _minimizedByGameLaunch = false;
-            TrayIcon.Visibility = Visibility.Collapsed;
             Show();
             if (WindowState == WindowState.Minimized)
                 WindowState = WindowState.Normal;
@@ -288,8 +286,11 @@ namespace Vellum.App
                 var gameMenuItem = new System.Windows.Controls.MenuItem
                 {
                     Header = game.Name,
+                    Style = (Style)FindResource("TrayMenuItemStyle"),
+                    Icon = CreateTrayMenuIcon("\uE7FC"),
                     IsEnabled = game.PlayCommand.CanExecute(null),
-                    Tag = TrayGameItemTag
+                    Tag = TrayGameItemTag,
+                    ToolTip = game.Name
                 };
                 gameMenuItem.Click += (_, _) => game.PlayCommand.Execute(null);
                 menu.Items.Insert(i, gameMenuItem);
@@ -298,6 +299,17 @@ namespace Vellum.App
             TrayGamesSeparator.Visibility = installedGames.Count > 0
                 ? Visibility.Visible
                 : Visibility.Collapsed;
+        }
+
+        private static System.Windows.Controls.TextBlock CreateTrayMenuIcon(string glyph)
+        {
+            return new System.Windows.Controls.TextBlock
+            {
+                Text = glyph,
+                FontFamily = new FontFamily("Segoe MDL2 Assets"),
+                FontSize = 14,
+                VerticalAlignment = VerticalAlignment.Center
+            };
         }
 
         private void TrayExit_Click(object sender, RoutedEventArgs e)

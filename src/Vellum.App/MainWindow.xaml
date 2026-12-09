@@ -35,18 +35,35 @@
             <ColumnDefinition Width="*" />   <!-- Main Content Area -->
         </Grid.ColumnDefinitions>
 
+        <!-- The tray icon lives for the whole process lifetime, like Steam: it is
+             present while the launcher runs and disappears only on a full exit. -->
         <tb:TaskbarIcon x:Name="TrayIcon"
                         Width="0" Height="0"
-                        Visibility="Collapsed"
+                        Visibility="Visible"
                         ToolTipText="Vellum"
                         PreviewTrayContextMenuOpen="TrayIcon_PreviewTrayContextMenuOpen"
                         IconSource="/Vellum;component/Assets/VELLUM_icon_light.ico">
             <tb:TaskbarIcon.ContextMenu>
-                <ContextMenu>
+                <ContextMenu Style="{StaticResource TrayContextMenuStyle}">
                     <!-- Recently used games are inserted above this separator when the menu opens. -->
-                    <Separator x:Name="TrayGamesSeparator" Visibility="Collapsed" />
-                    <MenuItem Header="{DynamicResource TrayOpen}" Click="TrayOpen_Click" />
-                    <MenuItem Header="{DynamicResource TrayExit}" Click="TrayExit_Click" />
+                    <Separator x:Name="TrayGamesSeparator"
+                               Style="{StaticResource TrayMenuSeparatorStyle}"
+                               Visibility="Collapsed" />
+                    <MenuItem Header="{DynamicResource TrayOpen}"
+                              Style="{StaticResource TrayMenuItemStyle}"
+                              Click="TrayOpen_Click">
+                        <MenuItem.Icon>
+                            <TextBlock Text="&#xE8A7;" FontFamily="Segoe MDL2 Assets" FontSize="14" />
+                        </MenuItem.Icon>
+                    </MenuItem>
+                    <Separator Style="{StaticResource TrayMenuSeparatorStyle}" />
+                    <MenuItem Header="{DynamicResource TrayExit}"
+                              Style="{StaticResource TrayMenuItemStyle}"
+                              Click="TrayExit_Click">
+                        <MenuItem.Icon>
+                            <TextBlock Text="&#xE7E8;" FontFamily="Segoe MDL2 Assets" FontSize="14" />
+                        </MenuItem.Icon>
+                    </MenuItem>
                 </ContextMenu>
             </tb:TaskbarIcon.ContextMenu>
         </tb:TaskbarIcon>
