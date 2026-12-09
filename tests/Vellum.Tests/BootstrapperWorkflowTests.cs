@@ -25,7 +25,7 @@ namespace Vellum.Tests
             var updater = new FakeLauncherUpdateService();
             var integrity = new FakeLauncherIntegrityService();
             var starter = new FakeProcessStarter();
-            var progress = new List<BootstrapperProgress>();
+            var progress = new InlineProgress();
             var workflow = CreateWorkflow(updater, integrity, starter);
 
             var result = await workflow.RunAsync(new BootstrapperRunRequest
@@ -33,7 +33,7 @@ namespace Vellum.Tests
                 AppDirectory = temp.Root,
                 CurrentAppVersion = "1.0.0",
                 LauncherArguments = { "--profile", "two words" }
-            }, new Progress<BootstrapperProgress>(progress.Add));
+            }, progress);
 
             Assert.True(result.Success);
             Assert.True(result.Launched);
@@ -41,10 +41,10 @@ namespace Vellum.Tests
             Assert.Equal(Path.Combine(temp.Root, "Vellum.exe"), starter.Calls[0].File);
             Assert.Equal(new[] { "--profile", "two words" }, starter.Calls[0].Args);
             Assert.Equal(temp.Root, starter.Calls[0].Directory);
-            Assert.Contains(progress, p => p.Stage == BootstrapperStage.CheckingUpdates);
-            Assert.Contains(progress, p => p.Stage == BootstrapperStage.CheckingIntegrity);
-            Assert.Contains(progress, p => p.Stage == BootstrapperStage.AllChecksPassed);
-            Assert.Contains(progress, p => p.Stage == BootstrapperStage.StartingLauncher);
+            Assert.Contains(progress.Events, p => p.Stage == BootstrapperStage.CheckingUpdates);
+            Assert.Contains(progress.Events, p => p.Stage == BootstrapperStage.CheckingIntegrity);
+            Assert.Contains(progress.Events, p => p.Stage == BootstrapperStage.AllChecksPassed);
+            Assert.Contains(progress.Events, p => p.Stage == BootstrapperStage.StartingLauncher);
             Assert.True(integrity.Calls >= 1);
         }
 
