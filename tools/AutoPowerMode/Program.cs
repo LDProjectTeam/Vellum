@@ -21,6 +21,19 @@ internal static class Program
         if (!string.IsNullOrWhiteSpace(normalizationWarning))
             Log.Warn("Настройки: " + normalizationWarning);
 
+        if (config.WasMigrated)
+        {
+            try
+            {
+                config.Save(configPath);
+                Log.Info("config.json переведён на новый формат (Modes).");
+            }
+            catch (Exception ex)
+            {
+                Log.Warn("Не удалось сохранить config.json: " + ex.Message);
+            }
+        }
+
         var version = typeof(Program).Assembly.GetName().Version?.ToString(3) ?? "1.0.0";
         Log.Info($"AutoPowerMode {version} запущен. Конфиг: {configPath}");
 

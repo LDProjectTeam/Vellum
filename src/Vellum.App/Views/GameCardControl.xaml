@@ -9,7 +9,7 @@
 
     <Border Background="{StaticResource CardBgBrush}"
             BorderBrush="{StaticResource BorderBrush}"
-            BorderThickness="0"
+            BorderThickness="1"
             CornerRadius="12"
             Margin="0"
             ClipToBounds="True"
@@ -23,6 +23,7 @@
                 <Style.Triggers>
                     <Trigger Property="IsMouseOver" Value="True">
                         <Setter Property="Background" Value="{StaticResource CardBgHoverBrush}" />
+                        <Setter Property="BorderBrush" Value="#3A3A3E" />
                     </Trigger>
                 </Style.Triggers>
             </Style>
@@ -41,8 +42,8 @@
                 <Border>
                     <Border.Background>
                         <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                            <GradientStop Color="#303030" Offset="0" />
-                            <GradientStop Color="#171717" Offset="1" />
+                            <GradientStop Color="#26262A" Offset="0" />
+                            <GradientStop Color="#141416" Offset="1" />
                         </LinearGradientBrush>
                     </Border.Background>
                     <!-- Thin controller outline used as the cover fallback. -->
@@ -60,25 +61,17 @@
                        HorizontalAlignment="Center"
                        VerticalAlignment="Center" />
 
-                <!-- Subtle bottom shadow gradient on cover -->
-                <Border VerticalAlignment="Bottom" Height="50">
-                    <Border.Background>
-                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                            <GradientStop Color="#00000000" Offset="0" />
-                            <GradientStop Color="#B3111111" Offset="1.0" />
-                        </LinearGradientBrush>
-                    </Border.Background>
-                </Border>
-
-                <!-- Status Badge (Top-Right) -->
+                <!-- Status is shown only when it means something; an uninstalled
+                     game is the default state on the catalogue. -->
                 <Border HorizontalAlignment="Right"
                         VerticalAlignment="Top"
                         Margin="8"
-                        Background="#D9151515"
-                        BorderBrush="{Binding State, Converter={StaticResource StateToColor}}"
-                        BorderThickness="1"
-                        CornerRadius="8"
-                        Padding="7,3">
+                        Height="24"
+                        Background="#D90F0F10"
+                        BorderThickness="0"
+                        CornerRadius="6"
+                        Padding="8,0"
+                        Visibility="{Binding ShowStatusBadge, Converter={StaticResource BoolToVis}}">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <Ellipse Width="6" Height="6"
                                  Fill="{Binding State, Converter={StaticResource StateToColor}}"
@@ -86,62 +79,32 @@
                                  VerticalAlignment="Center" />
                         <TextBlock Text="{Binding StatusText}"
                                    Foreground="{StaticResource PureWhiteBrush}"
-                                   FontSize="10"
-                                   FontWeight="SemiBold"
+                                   FontSize="11"
+                                   FontWeight="Medium"
                                    VerticalAlignment="Center" />
                     </StackPanel>
-                </Border>
-
-                <!-- Category tag (Bottom-Left) -->
-                <Border HorizontalAlignment="Left"
-                        VerticalAlignment="Bottom"
-                        Margin="8"
-                        Background="#A6000000"
-                        CornerRadius="4"
-                        Padding="6,2">
-                    <TextBlock Text="{Binding CategoriesDisplay}"
-                               Foreground="#CBD5E1"
-                               FontSize="10"
-                               FontWeight="Medium"
-                               MaxWidth="140"
-                               TextTrimming="CharacterEllipsis" />
                 </Border>
             </Grid>
 
             <!-- 2. Game Details -->
-            <StackPanel Grid.Row="1" Margin="12,5,12,3">
+            <StackPanel Grid.Row="1" Margin="12,8,12,4">
                 <!-- Game Name -->
                 <TextBlock Text="{Binding Name}"
                            Foreground="{StaticResource TextPrimaryBrush}"
                            FontSize="14"
-                           FontWeight="SemiBold"
+                           FontWeight="Medium"
                            TextTrimming="CharacterEllipsis"
-                           Margin="0,0,0,8" />
+                           ToolTip="{Binding Name}"
+                           Margin="0,0,0,4" />
 
-                <!-- Short description -->
-                <TextBlock Text="{Binding Description}"
+                <!-- The source line stays readable without competing with the title. -->
+                <TextBlock Text="{Binding CategoriesDisplay}"
                            Foreground="{StaticResource TextSecondaryBrush}"
-                           FontSize="11"
-                           LineHeight="15"
-                           TextWrapping="Wrap"
-                           MaxHeight="24"
+                           FontSize="12"
                            TextTrimming="CharacterEllipsis"
-                           Margin="0,0,0,4">
-                    <TextBlock.Style>
-                        <Style TargetType="TextBlock">
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding Description}" Value="">
-                                    <Setter Property="Visibility" Value="Collapsed" />
-                                </DataTrigger>
-                                <DataTrigger Binding="{Binding Description}" Value="{x:Null}">
-                                    <Setter Property="Visibility" Value="Collapsed" />
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </TextBlock.Style>
-                </TextBlock>
+                           Margin="0,0,0,4" />
 
-                <!-- Metadata Row: Size and Version -->
+                <!-- Monospaced release metadata is the launcher’s spine-label detail. -->
                 <Grid VerticalAlignment="Bottom" Margin="0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
@@ -149,12 +112,12 @@
                     </Grid.ColumnDefinitions>
 
                     <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                        <TextBlock Text="{DynamicResource CardSize}" Foreground="{StaticResource SlateMutedBrush}" FontSize="11" />
-                        <TextBlock Text="{Binding SizeDisplay}" Foreground="#E2E8F0" FontSize="11" FontWeight="SemiBold" />
+                        <TextBlock Text="{DynamicResource CardSize}" Foreground="{StaticResource TextMutedBrush}" FontFamily="Consolas" FontSize="12" />
+                        <TextBlock Text="{Binding SizeDisplay}" Foreground="{StaticResource TextDimBrush}" FontFamily="Consolas" FontSize="12" Margin="4,0,0,0" />
                     </StackPanel>
 
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,0,0">
-                        <TextBlock Text="{Binding Version}" Foreground="{StaticResource SlateMutedBrush}" FontSize="11" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
+                        <TextBlock Text="{Binding Version}" Foreground="{StaticResource TextMutedBrush}" FontFamily="Consolas" FontSize="12" TextAlignment="Right" />
                     </StackPanel>
                 </Grid>
 
@@ -162,7 +125,7 @@
 
             <!-- 3. Actions and Download Progress Section -->
             <Border Grid.Row="2"
-                    Background="#1A1A1A"
+                    Background="Transparent"
                     BorderBrush="{StaticResource BorderBrush}"
                     BorderThickness="0,1,0,0"
                     Padding="12,8">

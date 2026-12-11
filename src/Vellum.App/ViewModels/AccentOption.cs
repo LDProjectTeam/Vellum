@@ -11,7 +11,7 @@ namespace Vellum.App.ViewModels
         private static readonly IReadOnlyList<AccentOption> _all = new List<AccentOption>
         {
             new AccentOption("White", "#D5D5D5", "#FFFFFF"),
-            new AccentOption("Emerald", "#10B981", "#34D399"),
+            new AccentOption("Emerald", "#3DDC97", "#6BE3AC"),
             new AccentOption("Blue", "#3B82F6", "#60A5FA"),
             new AccentOption("Amber", "#F59E0B", "#FBBF24"),
             new AccentOption("Violet", "#8B5CF6", "#A78BFA"),

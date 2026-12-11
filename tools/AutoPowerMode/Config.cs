@@ -4,18 +4,101 @@ using System.Text.Encodings.Web;
 
 namespace AutoPowerMode;
 
+/// <summary>Состояние, для которого задаётся режим питания.</summary>
+internal enum PowerState
+{
+    GameAc,
+    GameBattery,
+    IdleAc,
+    IdleBattery
+}
+
+/// <summary>
+/// Режимы для четырёх состояний. Значения:
+/// 1 = тихий, 2 = сбалансированный, 3 = производительность, 255 = пользовательский,
+/// 0 = не менять, -1 = вернуть режим, который был до первого автопереключения.
+/// </summary>
+internal sealed class ModeMap
+{
+    public int GameAc { get; set; } = 3;
+    public int GameBattery { get; set; } = 2;
+    public int IdleAc { get; set; } = 2;
+    public int IdleBattery { get; set; } = 2;
+
+    public int Get(PowerState state) => state switch
+    {
+        PowerState.GameAc => GameAc,
+        PowerState.GameBattery => GameBattery,
+        PowerState.IdleAc => IdleAc,
+        PowerState.IdleBattery => IdleBattery,
+        _ => 0
+    };
+
+    public void Set(PowerState state, int value)
+    {
+        switch (state)
+        {
+            case PowerState.GameAc:
+                GameAc = value;
+                break;
+            case PowerState.GameBattery:
+                GameBattery = value;
+                break;
+            case PowerState.IdleAc:
+                IdleAc = value;
+                break;
+            case PowerState.IdleBattery:
+                IdleBattery = value;
+                break;
+        }
+    }
+
+    public static string Describe(PowerState state) => state switch
+    {
+        PowerState.GameAc => "Игра · от сети",
+        PowerState.GameBattery => "Игра · от батареи",
+        PowerState.IdleAc => "Без игры · от сети",
+        PowerState.IdleBattery => "Без игры · от батареи",
+        _ => state.ToString()
+    };
+
+    public static bool IsSupportedValue(int value) => value is -1 or 0 or 1 or 2 or 3 or 255;
+
+    /// <summary>Перенос старых настроек GameMode/ExitMode/RequireAcPower.</summary>
+    public static ModeMap FromLegacy(int? gameMode, int? exitMode, bool? requireAcPower)
+    {
+        var game = gameMode ?? 3;
+        var exit = exitMode ?? 2;
+        var acOnly = requireAcPower ?? true;
+        var idle = exit == 0 ? -1 : exit;
+
+        return new ModeMap
+        {
+            GameAc = game,
+            // Старое «только от розетки» означало: на батарее режим не навязываем.
+            GameBattery = acOnly ? 0 : game,
+            IdleAc = idle,
+            IdleBattery = idle
+        };
+    }
+}
+
 internal sealed class AppConfig
 {
     public bool Enabled { get; set; } = true;
 
-    /// <summary>Переключать на производительность только при питании от сети.</summary>
-    public bool RequireAcPower { get; set; } = true;
+    /// <summary>Режимы для игры/простоя и питания от сети/батареи.</summary>
+    public ModeMap? Modes { get; set; }
 
-    /// <summary>1 = тихий, 2 = сбалансированный, 3 = производительность, 255 = пользовательский.</summary>
-    public uint GameMode { get; set; } = 3;
+    // Старые поля нужны только для чтения конфигов версии 1.x.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? GameMode { get; set; }
 
-    /// <summary>Режим при выходе из игры. 0 = вернуть тот, что был до игры.</summary>
-    public uint ExitMode { get; set; } = 2;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? ExitMode { get; set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? RequireAcPower { get; set; }
 
     public int StartDelaySeconds { get; set; } = 3;
     public int EndDelaySeconds { get; set; } = 6;
@@ -36,6 +119,10 @@ internal sealed class AppConfig
     /// <summary>Процессы, которые никогда не считаются игрой (имена без .exe).</summary>
     public List<string> ExcludeProcesses { get; set; } = new();
 
+    /// <summary>Старый конфиг был переведён в новый формат и требует сохранения.</summary>
+    [JsonIgnore]
+    public bool WasMigrated { get; private set; }
+
     [JsonIgnore]
     public static JsonSerializerOptions JsonOptions { get; } = new()
     {
@@ -43,6 +130,7 @@ internal sealed class AppConfig
         PropertyNameCaseInsensitive = true,
         ReadCommentHandling = JsonCommentHandling.Skip,
         AllowTrailingCommas = true,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
     };
 
@@ -91,17 +179,28 @@ internal sealed class AppConfig
     {
         var warnings = new List<string>();
 
-        if (GameMode is not (1 or 2 or 3 or 255))
+        if (Modes == null)
         {
-            warnings.Add($"GameMode={GameMode} не поддерживается, использую 3 (производительность).");
-            GameMode = 3;
+            var hasLegacySettings = GameMode.HasValue || ExitMode.HasValue || RequireAcPower.HasValue;
+            Modes = hasLegacySettings
+                ? ModeMap.FromLegacy(GameMode, ExitMode, RequireAcPower)
+                : new ModeMap();
+            WasMigrated = true;
+        }
+        else if (GameMode.HasValue || ExitMode.HasValue || RequireAcPower.HasValue)
+        {
+            // В конфиге смешаны старый и новый форматы — старые ключи больше не нужны.
+            WasMigrated = true;
         }
 
-        if (ExitMode is not (0 or 1 or 2 or 3 or 255))
-        {
-            warnings.Add($"ExitMode={ExitMode} не поддерживается, использую 2 (сбалансированный).");
-            ExitMode = 2;
-        }
+        GameMode = null;
+        ExitMode = null;
+        RequireAcPower = null;
+
+        Modes.GameAc = ValidateMode(Modes.GameAc, 3, "Modes.GameAc", warnings);
+        Modes.GameBattery = ValidateMode(Modes.GameBattery, 2, "Modes.GameBattery", warnings);
+        Modes.IdleAc = ValidateMode(Modes.IdleAc, 2, "Modes.IdleAc", warnings);
+        Modes.IdleBattery = ValidateMode(Modes.IdleBattery, 2, "Modes.IdleBattery", warnings);
 
         var clamped = PollIntervalMs;
         PollIntervalMs = Math.Clamp(PollIntervalMs, 1000, 15000);
@@ -146,6 +245,15 @@ internal sealed class AppConfig
         warning = warnings.Count == 0 ? null : string.Join(" ", warnings);
     }
 
+    private static int ValidateMode(int value, int fallback, string name, List<string> warnings)
+    {
+        if (ModeMap.IsSupportedValue(value))
+            return value;
+
+        warnings.Add($"{name}={value} не поддерживается, использую {fallback}.");
+        return fallback;
+    }
+
     public static string NormalizeName(string name)
     {
         name = name.Trim();
@@ -171,7 +279,7 @@ internal sealed class AppConfig
 
     private static AppConfig CreateDefault()
     {
-        var config = new AppConfig();
+        var config = new AppConfig { Modes = new ModeMap() };
         config.ExcludeProcesses = DefaultExclusions();
         config.Normalize(out _);
         return config;

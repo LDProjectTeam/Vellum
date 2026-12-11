@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
@@ -24,18 +25,25 @@ namespace Vellum.App.ViewModels
         private readonly IGameCatalog _catalog;
         private readonly ILauncherUpdateService? _launcherUpdates;
         private readonly IGameUpdateService? _gameUpdates;
+        private readonly IGameManager? _gameManager;
         private bool _isLoadingSettings;
+        private bool _startupSettingReconciled;
+        private int _ownSaveDepth;
         private CancellationTokenSource? _statusCts;
+        private Task _pendingAutoSave = Task.CompletedTask;
 
         public SettingsViewModel(ISettingsService settingsService, IGameCatalog catalog,
-            IGameUpdateService? gameUpdates = null, ILauncherUpdateService? launcherUpdates = null)
+            IGameUpdateService? gameUpdates = null, ILauncherUpdateService? launcherUpdates = null,
+            IGameManager? gameManager = null)
         {
             _settingsService = settingsService;
             _catalog = catalog;
             _gameUpdates = gameUpdates;
             _launcherUpdates = launcherUpdates;
+            _gameManager = gameManager;
             if (_launcherUpdates != null)
                 _launcherUpdates.StatusChanged += OnLauncherUpdateStatusChanged;
+            _settingsService.SettingsSaved += OnSettingsSavedExternally;
 
             BrowseInstallPathCommand = new RelayCommand(BrowseInstallPath);
             OpenLibraryFolderCommand = new RelayCommand(OpenLibraryFolder);
@@ -52,7 +60,8 @@ namespace Vellum.App.ViewModels
             DismissStatusCommand = new RelayCommand(() => IsStatusVisible = false);
             SelectUpdateChannelCommand = new RelayCommand(p => UpdateChannel = p?.ToString() == "beta" ? "beta" : "stable");
             SetUpdateLaunchBehaviorCommand = new RelayCommand(p => UpdateLaunchBehavior = p?.ToString() ?? "ask");
-            CheckLauncherUpdateCommand = new AsyncRelayCommand(CheckLauncherUpdateAsync, () => !IsLauncherUpdateBusy);
+            CheckLauncherUpdateCommand = new AsyncRelayCommand(
+                () => CheckLauncherUpdateAsync(autoDownload: false), () => !IsLauncherUpdateBusy);
             DownloadLauncherUpdateCommand = new AsyncRelayCommand(DownloadLauncherUpdateAsync,
                 () => CanDownloadLauncherUpdate);
             RestartForLauncherUpdateCommand = new AsyncRelayCommand(RestartForLauncherUpdateAsync,
@@ -63,6 +72,8 @@ namespace Vellum.App.ViewModels
                 OnPropertyChanged(nameof(LauncherVersionText));
                 RefreshStorageInfo();
                 RefreshCacheSize();
+                if (_launcherUpdates != null && _launcherUpdates.Status.Phase != LauncherUpdatePhase.Unknown)
+                    ApplyLauncherStatus(_launcherUpdates.Status);
             };
 
             LoadSettings();
@@ -88,6 +99,7 @@ namespace Vellum.App.ViewModels
         public AsyncRelayCommand RestartForLauncherUpdateCommand { get; }
 
         public event EventHandler? SettingsChanged;
+        public event Func<Task>? CatalogSourcesChanged;
 
         /// <summary>Version of the launcher build, taken from the assembly metadata.</summary>
         public string LauncherVersion { get; } = ResolveLauncherVersion();
@@ -188,7 +200,15 @@ namespace Vellum.App.ViewModels
         public bool AutoUpdateGames
         {
             get => _autoUpdateGames;
-            set => SetPropertyAndSave(ref _autoUpdateGames, value);
+            set
+            {
+                if (!SetProperty(ref _autoUpdateGames, value))
+                    return;
+
+                AutoSaveIfReady();
+                if (value && !_isLoadingSettings && _gameUpdates != null)
+                    _ = StartDetectedGameUpdatesAsync();
+            }
         }
 
         private int _updateCheckIntervalMinutes = 30;
@@ -375,11 +395,29 @@ namespace Vellum.App.ViewModels
             get => _launchWithWindows;
             set
             {
-                if (SetProperty(ref _launchWithWindows, value))
+                if (!SetProperty(ref _launchWithWindows, value))
+                    return;
+
+                if (_isLoadingSettings)
+                    return;
+
+                try
                 {
-                    if (!_isLoadingSettings)
-                        ApplyWindowsStartupSetting(value);
+                    ApplyWindowsStartupSetting(value);
                     AutoSaveIfReady();
+                }
+                catch (Exception ex)
+                {
+                    _isLoadingSettings = true;
+                    try { SetProperty(ref _launchWithWindows, !value); }
+                    finally { _isLoadingSettings = false; }
+
+                    AppLog.Warn("Settings", "Could not update Windows startup entry.", ex);
+                    ShowStatus(string.Format(
+                        LocalizationManager.GetStringOrFallback(
+                            "SettingsStartupApplyFailedFormat",
+                            "Could not change Windows startup: {0}"),
+                        ex.Message), isError: true);
                 }
             }
         }
@@ -619,6 +657,25 @@ namespace Vellum.App.ViewModels
 
             RefreshStorageInfo();
             RefreshCacheSize();
+            EnsureWindowsStartupSetting();
+        }
+
+        private void EnsureWindowsStartupSetting()
+        {
+            if (_startupSettingReconciled || !_launchWithWindows)
+                return;
+
+            _startupSettingReconciled = true;
+            try
+            {
+                ApplyWindowsStartupSetting(true);
+            }
+            catch (Exception ex)
+            {
+                // A copied profile can claim startup without a Run entry. Repair it
+                // best-effort without blocking startup or losing the saved preference.
+                AppLog.Warn("Settings", "Could not reconcile the Windows startup entry.", ex);
+            }
         }
 
         private void SelectAccent(object? parameter)
@@ -641,6 +698,23 @@ namespace Vellum.App.ViewModels
                 MaxUploadSpeedMbps = value;
         }
 
+        private async Task StartDetectedGameUpdatesAsync()
+        {
+            try
+            {
+                await _gameUpdates!.UpdateAllAsync();
+            }
+            catch (Exception ex)
+            {
+                AppLog.Warn("Settings", "Could not start detected game updates.", ex);
+                ShowStatus(string.Format(
+                    LocalizationManager.GetStringOrFallback(
+                        "SettingsAutoUpdateGamesRunFailedFormat",
+                        "Detected game updates could not be started: {0}"),
+                    ex.Message), isError: true);
+            }
+        }
+
         private void BrowseInstallPath()
         {
             var dialog = new OpenFolderDialog
@@ -659,9 +733,8 @@ namespace Vellum.App.ViewModels
         {
             try
             {
-                var target = string.IsNullOrWhiteSpace(DefaultInstallPath)
-                    ? PathHelper.DefaultLibraryPath
-                    : DefaultInstallPath;
+                CommitDefaultInstallPath();
+                var target = NormalizeLibraryPath(DefaultInstallPath);
                 PathHelper.EnsureDirectory(target);
                 Process.Start(new ProcessStartInfo
                 {
@@ -746,6 +819,10 @@ namespace Vellum.App.ViewModels
                            + GetDirectorySizeSafe(PathHelper.TorrentDataDir)
                            + GetDirectorySizeSafe(PathHelper.ArtworkCacheDir)
                            + GetDirectorySizeSafe(PathHelper.SteamMetadataCacheDir);
+
+                foreach (var tempDir in GetLibraryTempDirectories())
+                    bytes += GetDirectorySizeSafe(tempDir);
+
                 CacheSizeSummary = LocalizationManager.GetString(
                     "SettingsCacheSizeFormat",
                     PathHelper.FormatBytes(bytes));
@@ -755,6 +832,105 @@ namespace Vellum.App.ViewModels
                 AppLog.Debug("SettingsViewModel", $"Could not calculate the cache size: {ex.Message}");
                 CacheSizeSummary = LocalizationManager.GetString("SettingsCacheSizeFormat", "0 B");
             }
+        }
+
+        private IEnumerable<string> GetLibraryTempDirectories()
+        {
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var raw in new[] { DefaultInstallPath, _settingsService.Settings.DefaultInstallPath })
+            {
+                if (string.IsNullOrWhiteSpace(raw))
+                    continue;
+
+                string tempRoot;
+                try
+                {
+                    tempRoot = PathHelper.GetLibraryTempRoot(NormalizeLibraryPath(raw));
+                }
+                catch
+                {
+                    continue;
+                }
+
+                if (seen.Add(tempRoot))
+                    yield return tempRoot;
+            }
+        }
+
+        private static string NormalizeLibraryPath(string? path)
+        {
+            if (string.IsNullOrWhiteSpace(path))
+                return PathHelper.DefaultLibraryPath;
+
+            var trimmed = path.Trim();
+            try
+            {
+                return PathHelper.GetLibraryRoot(trimmed);
+            }
+            catch
+            {
+                return trimmed;
+            }
+        }
+
+        public async Task FlushPendingSavesAsync()
+        {
+            await _pendingAutoSave;
+        }
+
+        public void CommitDefaultInstallPath()
+        {
+            if (string.IsNullOrWhiteSpace(DefaultInstallPath))
+                return;
+
+            var normalized = NormalizeLibraryPath(DefaultInstallPath);
+            if (!string.Equals(DefaultInstallPath, normalized, StringComparison.Ordinal))
+                DefaultInstallPath = normalized;
+        }
+
+        private void OnSettingsSavedExternally(object? sender, EventArgs e)
+        {
+            if (Volatile.Read(ref _ownSaveDepth) > 0)
+                return;
+
+            var dispatcher = Application.Current?.Dispatcher;
+            if (dispatcher != null && !dispatcher.CheckAccess())
+            {
+                dispatcher.BeginInvoke(SyncExternalSettings);
+                return;
+            }
+
+            SyncExternalSettings();
+        }
+
+        public void SyncExternalSettings()
+        {
+            if (_isLoadingSettings || Volatile.Read(ref _ownSaveDepth) > 0)
+                return;
+
+            var s = _settingsService.Settings;
+            var externalPath = string.IsNullOrWhiteSpace(s.DefaultInstallPath)
+                ? PathHelper.DefaultLibraryPath
+                : s.DefaultInstallPath;
+            var externalMaxConcurrent = Math.Clamp(s.MaxConcurrentDownloads, 1, 5);
+
+            _isLoadingSettings = true;
+            try
+            {
+                if (!string.Equals(DefaultInstallPath, externalPath, StringComparison.Ordinal))
+                    DefaultInstallPath = externalPath;
+
+                if (MaxConcurrentDownloads != externalMaxConcurrent)
+                    MaxConcurrentDownloads = externalMaxConcurrent;
+            }
+            finally
+            {
+                _isLoadingSettings = false;
+            }
+
+            RefreshStorageInfo();
+            RefreshCacheSize();
         }
 
         private static long GetDirectorySizeSafe(string path)
@@ -779,7 +955,7 @@ namespace Vellum.App.ViewModels
         private void SyncToSettingsModel()
         {
             var s = _settingsService.Settings;
-            s.DefaultInstallPath = DefaultInstallPath;
+            s.DefaultInstallPath = NormalizeLibraryPath(DefaultInstallPath);
             s.MaxDownloadSpeedBps = (long)MaxDownloadSpeedMbps * 1024 * 1024;
             s.MaxUploadSpeedBps = (long)MaxUploadSpeedMbps * 1024 * 1024;
             s.AllowSeeding = AllowSeeding;
@@ -809,20 +985,85 @@ namespace Vellum.App.ViewModels
             s.AdditionalCatalogUrls.AddRange(AdditionalCatalogUrls);
         }
 
+        private async Task SaveWithTrackingAsync()
+        {
+            Interlocked.Increment(ref _ownSaveDepth);
+            try
+            {
+                await _settingsService.SaveAsync();
+            }
+            finally
+            {
+                Interlocked.Decrement(ref _ownSaveDepth);
+            }
+        }
+
         private void AutoSaveIfReady()
         {
             if (_isLoadingSettings)
                 return;
 
             SyncToSettingsModel();
-            _ = _settingsService.SaveAsync();
+            _pendingAutoSave = RunAutoSaveAsync(_pendingAutoSave);
             SettingsChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        private async Task RunAutoSaveAsync(Task previous)
+        {
+            try
+            {
+                await previous.ConfigureAwait(false);
+            }
+            catch
+            {
+                // Previous save failure was already reported.
+            }
+
+            try
+            {
+                await SaveWithTrackingAsync();
+            }
+            catch (Exception ex)
+            {
+                ShowSaveError(ex);
+            }
+        }
+
+        private void ShowSaveError(Exception ex)
+        {
+            var message = string.Format(
+                LocalizationManager.GetStringOrFallback("SettingsSaveFailedFormat", "Could not save settings: {0}"),
+                ex.Message);
+            var dispatcher = Application.Current?.Dispatcher;
+            if (dispatcher != null && !dispatcher.CheckAccess())
+                dispatcher.BeginInvoke(() => ShowStatus(message, isError: true));
+            else
+                ShowStatus(message, isError: true);
         }
 
         private async Task SaveSettingsExplicitAsync()
         {
+            CommitDefaultInstallPath();
+            try
+            {
+                await _pendingAutoSave;
+            }
+            catch
+            {
+                // Explicit save below will retry and report if still failing.
+            }
+
             SyncToSettingsModel();
-            await _settingsService.SaveAsync();
+            try
+            {
+                await SaveWithTrackingAsync();
+            }
+            catch (Exception ex)
+            {
+                ShowSaveError(ex);
+                return;
+            }
+
             SettingsChanged?.Invoke(this, EventArgs.Empty);
             RefreshStorageInfo();
             RefreshCacheSize();
@@ -842,40 +1083,168 @@ namespace Vellum.App.ViewModels
 
             _settingsService.Reset();
             _settingsService.Settings.DefaultInstallPath = PathHelper.DefaultLibraryPath;
-            ApplyWindowsStartupSetting(false);
-            await _settingsService.SaveAsync();
+            try
+            {
+                ApplyWindowsStartupSetting(false);
+            }
+            catch (Exception ex)
+            {
+                AppLog.Warn("Settings", "Could not remove the Windows startup entry while resetting settings.", ex);
+            }
+
+            try
+            {
+                await SaveWithTrackingAsync();
+            }
+            catch (Exception ex)
+            {
+                ShowSaveError(ex);
+                return;
+            }
+
             LoadSettings();
+            SettingsChanged?.Invoke(this, EventArgs.Empty);
             await _catalog.RefreshAsync();
+            await NotifyCatalogSourcesChangedAsync();
             ShowStatus(LocalizationManager.GetString("SettingsResetDone"), isError: false);
         }
 
-        private Task ClearTempCacheAsync()
+        private async Task ClearTempCacheAsync()
         {
             try
             {
-                string? firstError = null;
-                DeleteDirectorySafe(PathHelper.LegacyTempDir, ref firstError);
-                DeleteDirectorySafe(PathHelper.TorrentDataDir, ref firstError);
-                DeleteDirectorySafe(PathHelper.ArtworkCacheDir, ref firstError);
-                DeleteDirectorySafe(PathHelper.SteamMetadataCacheDir, ref firstError);
+                var installations = _gameManager?.Installations.Values;
+                var hasActiveDownloads = installations != null && installations.Any(inst =>
+                    inst.IsQueued
+                    || inst.State is InstallState.Downloading
+                        or InstallState.Verifying
+                        or InstallState.Installing
+                        or InstallState.Updating
+                        or InstallState.Uninstalling);
 
-                PathHelper.EnsureDirectory(PathHelper.LegacyTempDir);
-                PathHelper.EnsureDirectory(PathHelper.TorrentDataDir);
+                if (hasActiveDownloads)
+                {
+                    ShowStatus(
+                        LocalizationManager.GetStringOrFallback(
+                            "SettingsCacheClearBlockedActive",
+                            "Cannot clear cache while downloads or installations are active."),
+                        isError: true);
+                    return;
+                }
+
+                var confirm = MessageBox.Show(
+                    LocalizationManager.GetString("SettingsCacheClearConfirmQuestion"),
+                    LocalizationManager.GetString("NavSettings"),
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Question);
+                if (confirm != MessageBoxResult.Yes)
+                    return;
+
+                var preservedTempNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                if (installations != null)
+                {
+                    foreach (var inst in installations)
+                    {
+                        var isResumablePaused = inst.State == InstallState.Paused
+                            || (inst.State == InstallState.Error && (inst.PendingRelease != null || inst.DownloadedBytes > 0));
+                        if (!isResumablePaused || string.IsNullOrWhiteSpace(inst.GameId))
+                            continue;
+
+                        var safeId = PathHelper.SanitizeFileName(inst.GameId);
+                        if (!string.IsNullOrWhiteSpace(safeId))
+                        {
+                            preservedTempNames.Add(safeId);
+                            preservedTempNames.Add($"{safeId}_update");
+                        }
+                    }
+                }
+
+                var hasPausedDownloads = preservedTempNames.Count > 0;
+                var tempDirectories = GetLibraryTempDirectories().ToList();
+                var firstError = await Task.Run(() =>
+                    ClearCacheCore(tempDirectories, preservedTempNames, hasPausedDownloads));
 
                 RefreshCacheSize();
                 if (firstError != null)
                 {
                     ShowStatus(LocalizationManager.GetString("SettingsCacheClearFailedFormat", firstError), isError: true);
-                    return Task.CompletedTask;
+                    return;
                 }
 
-                ShowStatus(LocalizationManager.GetString("SettingsCacheCleared"), isError: false);
+                if (hasPausedDownloads)
+                {
+                    ShowStatus(
+                        LocalizationManager.GetStringOrFallback(
+                            "SettingsCacheClearedPreservedPaused",
+                            "Temporary cache cleared. Active paused download data was preserved."),
+                        isError: false);
+                }
+                else
+                {
+                    ShowStatus(LocalizationManager.GetString("SettingsCacheCleared"), isError: false);
+                }
             }
             catch (Exception ex)
             {
                 ShowStatus(LocalizationManager.GetString("SettingsCacheClearFailedFormat", ex.Message), isError: true);
             }
-            return Task.CompletedTask;
+        }
+
+        private string? ClearCacheCore(
+            IReadOnlyList<string> tempDirectories,
+            HashSet<string> preservedTempNames,
+            bool hasPausedDownloads)
+        {
+            string? firstError = null;
+
+            DeleteDirectorySafe(PathHelper.LegacyTempDir, ref firstError);
+            DeleteDirectorySafe(PathHelper.ArtworkCacheDir, ref firstError);
+            DeleteDirectorySafe(PathHelper.SteamMetadataCacheDir, ref firstError);
+
+            foreach (var tempRoot in tempDirectories)
+            {
+                if (!hasPausedDownloads)
+                    DeleteDirectorySafe(tempRoot, ref firstError);
+                else
+                    ClearLibraryTempDirectoryPreservingPaused(tempRoot, preservedTempNames, ref firstError);
+            }
+
+            if (!hasPausedDownloads)
+            {
+                _gameManager?.TryStopIdleTorrentEngine();
+                DeleteDirectorySafe(PathHelper.TorrentDataDir, ref firstError);
+                PathHelper.EnsureDirectory(PathHelper.TorrentDataDir);
+            }
+
+            PathHelper.EnsureDirectory(PathHelper.LegacyTempDir);
+            return firstError;
+        }
+
+        private static void ClearLibraryTempDirectoryPreservingPaused(
+            string tempRoot, HashSet<string> preservedNames, ref string? firstError)
+        {
+            if (string.IsNullOrWhiteSpace(tempRoot) || !Directory.Exists(tempRoot))
+                return;
+
+            try
+            {
+                foreach (var dir in Directory.EnumerateDirectories(tempRoot))
+                {
+                    var name = Path.GetFileName(dir);
+                    if (!preservedNames.Contains(name))
+                        DeleteDirectorySafe(dir, ref firstError);
+                }
+
+                foreach (var file in Directory.EnumerateFiles(tempRoot))
+                {
+                    try { File.Delete(file); }
+                    catch (Exception ex) { firstError ??= ex.Message; }
+                }
+            }
+            catch (Exception ex)
+            {
+                firstError ??= ex.Message;
+            }
         }
 
         private static void DeleteDirectorySafe(string path, ref string? firstError)
@@ -896,7 +1265,9 @@ namespace Vellum.App.ViewModels
             var dialog = new OpenFileDialog
             {
                 Title = LocalizationManager.GetString("SettingsBrowseCatalogTitle"),
-                Filter = "JSON Catalog (*.json)|*.json|All files (*.*)|*.*",
+                Filter = LocalizationManager.GetStringOrFallback(
+                    "SettingsCatalogFileFilter",
+                    "JSON Catalog (*.json)|*.json|All files (*.*)|*.*"),
                 CheckFileExists = true
             };
 
@@ -904,6 +1275,12 @@ namespace Vellum.App.ViewModels
             {
                 NewCatalogUrl = dialog.FileName;
             }
+        }
+
+        private async Task NotifyCatalogSourcesChangedAsync()
+        {
+            if (CatalogSourcesChanged != null)
+                await CatalogSourcesChanged.Invoke();
         }
 
         private async Task AddCatalogUrlAsync()
@@ -925,10 +1302,22 @@ namespace Vellum.App.ViewModels
             if (!AdditionalCatalogUrls.Contains(url))
             {
                 AdditionalCatalogUrls.Add(url);
-                NewCatalogUrl = string.Empty;
                 SyncToSettingsModel();
-                await _settingsService.SaveAsync();
+                try
+                {
+                    await SaveWithTrackingAsync();
+                }
+                catch (Exception ex)
+                {
+                    AdditionalCatalogUrls.Remove(url);
+                    SyncToSettingsModel();
+                    ShowSaveError(ex);
+                    return;
+                }
+
+                NewCatalogUrl = string.Empty;
                 await _catalog.RefreshAsync();
+                await NotifyCatalogSourcesChangedAsync();
                 ShowStatus(LocalizationManager.GetString("SettingsSourceAdded"), isError: false);
             }
             else
@@ -939,40 +1328,50 @@ namespace Vellum.App.ViewModels
 
         private async Task RemoveCatalogUrlAsync(object? param)
         {
-            if (param is string url && AdditionalCatalogUrls.Remove(url))
+            if (param is string url)
             {
+                var index = AdditionalCatalogUrls.IndexOf(url);
+                if (index < 0)
+                    return;
+
+                AdditionalCatalogUrls.RemoveAt(index);
                 SyncToSettingsModel();
-                await _settingsService.SaveAsync();
+                try
+                {
+                    await SaveWithTrackingAsync();
+                }
+                catch (Exception ex)
+                {
+                    AdditionalCatalogUrls.Insert(index, url);
+                    SyncToSettingsModel();
+                    ShowSaveError(ex);
+                    return;
+                }
+
                 await _catalog.RefreshAsync();
+                await NotifyCatalogSourcesChangedAsync();
                 ShowStatus(LocalizationManager.GetString("SettingsSourceRemoved"), isError: false);
             }
         }
 
         private static void ApplyWindowsStartupSetting(bool enable)
         {
-            try
-            {
-                using var key = Registry.CurrentUser.OpenSubKey(WindowsRunRegistryPath, writable: true);
-                if (key == null)
-                    return;
+            using var key = Registry.CurrentUser.OpenSubKey(WindowsRunRegistryPath, writable: true)
+                ?? throw new UnauthorizedAccessException("The Windows startup registry key is unavailable.");
 
-                if (enable)
-                {
-                    var exePath = Environment.ProcessPath;
-                    var bootstrapper = Path.Combine(AppContext.BaseDirectory, "Bootstrapper", "Vellum.Bootstrapper.exe");
-                    if (File.Exists(bootstrapper))
-                        exePath = bootstrapper;
-                    if (!string.IsNullOrWhiteSpace(exePath))
-                        key.SetValue(WindowsRunValueName, $"\"{exePath}\"");
-                }
-                else
-                {
-                    key.DeleteValue(WindowsRunValueName, throwOnMissingValue: false);
-                }
-            }
-            catch
+            if (enable)
             {
-                // Best effort; do not fail if registry access is restricted.
+                var exePath = Environment.ProcessPath;
+                var bootstrapper = Path.Combine(AppContext.BaseDirectory, "Bootstrapper", "Vellum.Bootstrapper.exe");
+                if (File.Exists(bootstrapper))
+                    exePath = bootstrapper;
+                if (string.IsNullOrWhiteSpace(exePath))
+                    throw new InvalidOperationException("Could not determine the Vellum executable path.");
+                key.SetValue(WindowsRunValueName, $"\"{exePath}\"");
+            }
+            else
+            {
+                key.DeleteValue(WindowsRunValueName, throwOnMissingValue: false);
             }
         }
 
@@ -989,10 +1388,10 @@ namespace Vellum.App.ViewModels
             }
 
             if (AutoCheckLauncherUpdates && HasLauncherUpdateSource)
-                await CheckLauncherUpdateAsync();
+                await CheckLauncherUpdateAsync(autoDownload: true);
         }
 
-        private async Task CheckLauncherUpdateAsync()
+        private async Task CheckLauncherUpdateAsync(bool autoDownload)
         {
             if (_launcherUpdates == null || IsLauncherUpdateBusy)
                 return;
@@ -1006,7 +1405,7 @@ namespace Vellum.App.ViewModels
             IsLauncherUpdateBusy = true;
             try
             {
-                var status = await _launcherUpdates.CheckForUpdatesAsync(LauncherVersion);
+                var status = await _launcherUpdates.CheckForUpdatesAsync(LauncherVersion, autoDownload);
                 ApplyLauncherStatus(status);
             }
             finally
@@ -1098,6 +1497,8 @@ namespace Vellum.App.ViewModels
 
             LauncherUpdateStatusText = status.Phase switch
             {
+                LauncherUpdatePhase.Checking => LocalizationManager.GetString(
+                    "UpdateStatusChecking", "Checking for updates…"),
                 LauncherUpdatePhase.UpToDate => LocalizationManager.GetStringOrFallback(
                     "SettingsLauncherUpdateUpToDate", "You are up to date."),
                 LauncherUpdatePhase.UpdateAvailable => string.Format(
@@ -1106,15 +1507,15 @@ namespace Vellum.App.ViewModels
                     status.AvailableVersion ?? "—"),
                 LauncherUpdatePhase.Downloading => string.Format(
                     LocalizationManager.GetStringOrFallback(
-                        "SettingsLauncherUpdateDownloadingFormat", "Downloading updateвЂ¦ {0}%"),
+                        "SettingsLauncherUpdateDownloadingFormat", "Downloading update… {0}%"),
                     Math.Round(status.Fraction * 100)),
                 LauncherUpdatePhase.Verifying => LocalizationManager.GetStringOrFallback(
-                    "SettingsLauncherUpdateVerifying", "Verifying the update packageвЂ¦"),
+                    "SettingsLauncherUpdateVerifying", "Verifying the update package…"),
                 LauncherUpdatePhase.ReadyToInstall => LocalizationManager.GetStringOrFallback(
                     "SettingsLauncherUpdateReady", "Ready to install. Restart Vellum to apply."),
                 LauncherUpdatePhase.Applying => LocalizationManager.GetStringOrFallback(
-                    "SettingsLauncherUpdateApplying", "Installing the update and restartingвЂ¦"),
-                LauncherUpdatePhase.Error => status.ErrorMessage ?? LocalizationManager.GetStringOrFallback(
+                    "SettingsLauncherUpdateApplying", "Installing the update and restarting…"),
+                LauncherUpdatePhase.Error => LocalizationManager.GetStringOrFallback(
                     "SettingsLauncherUpdateError", "The launcher update failed."),
                 _ => string.Empty
             };

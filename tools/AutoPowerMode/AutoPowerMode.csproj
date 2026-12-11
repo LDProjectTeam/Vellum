@@ -11,7 +11,7 @@
     <RootNamespace>AutoPowerMode</RootNamespace>
     <ApplicationIcon>icons\active.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
     <Authors>Vellum</Authors>
     <Product>AutoPowerMode</Product>
     <Description>Автоматическое переключение режима производительности Lenovo при запуске игр.</Description>
@@ -32,6 +32,21 @@
       <TargetPath>icons\%(Filename)%(Extension)</TargetPath>
     </Content>
     <None Update="README.md">
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </None>
+    <None Update="Install.bat">
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </None>
+    <None Update="Uninstall.bat">
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </None>
+    <None Update="Remove-Autostart.bat">
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </None>
+    <None Update="Install.ps1">
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </None>
+    <None Update="Uninstall.ps1">
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
     </None>
   </ItemGroup>

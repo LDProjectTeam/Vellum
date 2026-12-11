@@ -1,8 +1,8 @@
 namespace AutoPowerMode;
 
 /// <summary>
-/// Фоновый движок: опрашивает детектор, следит за питанием от сети и переключает
-/// режим Lenovo только на переходах «игра началась / игра закончилась».
+/// Фоновый движок: опрашивает детектор, определяет состояние «игра/простой»
+/// и «сеть/батарея» и переключает режим Lenovo на переходе между состояниями.
 /// </summary>
 internal sealed class Engine : IDisposable
 {
@@ -11,13 +11,15 @@ internal sealed class Engine : IDisposable
     private readonly ManualResetEventSlim _stop = new(false);
     private AppConfig _config;
     private Thread? _thread;
-    private volatile bool _applied;
+    private volatile bool _autoActive;
+    private volatile bool _gameActive;
     private volatile bool _wmiAvailable;
+    private volatile bool _reapplyRequested;
     private volatile string _status = "Запуск…";
     private volatile string _games = "нет";
     private volatile string? _lastError;
     private volatile string _modeText = "неизвестно";
-    private uint _previousMode = 2;
+    private uint? _restoreMode;
     private bool _disposed;
 
     public Engine(string configPath, AppConfig config)
@@ -35,7 +37,8 @@ internal sealed class Engine : IDisposable
         }
     }
 
-    public bool Applied => _applied;
+    public bool GameActive => _gameActive;
+    public bool AutoActive => _autoActive;
     public bool WmiAvailable => _wmiAvailable;
     public string Status => _status;
     public string Games => _games;
@@ -70,10 +73,20 @@ internal sealed class Engine : IDisposable
         config.Enabled = value;
     }, value ? "Игровой режим включён." : "Игровой режим выключен.");
 
-    public void SetRequireAcPower(bool value) => Mutate(config =>
+    public void SetStateMode(PowerState state, int mode)
     {
-        config.RequireAcPower = value;
-    }, value ? "Переключение только от розетки." : "Переключение разрешено и от батареи.");
+        var ac = PowerStatus.IsAcOnline() != false;
+        var currentState = _gameActive
+            ? (ac ? PowerState.GameAc : PowerState.GameBattery)
+            : (ac ? PowerState.IdleAc : PowerState.IdleBattery);
+
+        Mutate(config =>
+        {
+            config.Modes ??= new ModeMap();
+            config.Modes.Set(state, mode);
+        }, $"Режим для состояния «{ModeMap.Describe(state)}»: " +
+           $"{PowerModeController.TargetName(mode)}.", state == currentState);
+    }
 
     public bool ReloadConfig(out string? error)
     {
@@ -85,28 +98,54 @@ internal sealed class Engine : IDisposable
         if (warning != null)
             Log.Warn("Настройки: " + warning);
 
+        SaveMigratedConfig(config);
+
         lock (_configGate)
         {
             _config = config;
         }
 
+        _reapplyRequested = true;
         Log.SetVerbose(config.VerboseLogging);
         Log.Info("Настройки перезагружены из config.json.");
         return true;
     }
 
-    private void Mutate(Action<AppConfig> change, string logMessage)
+    private void Mutate(Action<AppConfig> change, string logMessage, bool reapplyCurrentState = false)
     {
         lock (_configGate)
         {
             var next = _config.Clone();
             change(next);
+            next.Normalize(out var warning);
+            if (warning != null)
+                Log.Warn("Настройки: " + warning);
+
             next.Save(_configPath);
             _config = next;
             Log.SetVerbose(next.VerboseLogging);
         }
 
+        if (reapplyCurrentState)
+            _reapplyRequested = true;
+
         Log.Info(logMessage);
+    }
+
+    private void SaveMigratedConfig(AppConfig config)
+    {
+        if (!config.WasMigrated)
+            return;
+
+        try
+        {
+            config.Save(_configPath);
+            Log.Info("config.json переведён на новый формат (Modes).");
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("Не удалось сохранить config.json: " + ex.Message);
+        }
     }
 
     private void Run()
@@ -116,12 +155,18 @@ internal sealed class Engine : IDisposable
         var wmiOk = false;
         var lastWmiProbe = DateTime.MinValue;
         var wmiErrorLogged = false;
-        DateTime? gameSeenAt = null;
-        DateTime? noGameAt = null;
+        DateTime? pendingAt = null;
+        var pendingTarget = 0;
+        var pendingReason = string.Empty;
+        var pendingDelay = 0;
+        var pendingDone = false;
         var lastAttempt = DateTime.MinValue;
         var lastDisplayProbe = DateTime.MinValue;
         var lastGamesText = string.Empty;
-        var wasApplied = false;
+        bool? lastGame = null;
+        bool? lastAc = null;
+        var stateKnown = false;
+        var lastAutoActive = false;
 
         Log.Info("Движок запущен.");
 
@@ -134,21 +179,27 @@ internal sealed class Engine : IDisposable
 
                 if (!cfg.Enabled)
                 {
-                    if (_applied
+                    if (_autoActive
                         && (now - lastAttempt).TotalSeconds >= cfg.RetrySeconds)
                     {
                         lastAttempt = now;
-                        if (TryRestore(wmi, cfg, "игровой режим выключен"))
+                        if (TryRestore(wmi, "игровой режим выключен"))
                             lastAttempt = DateTime.MinValue;
                     }
 
                     detector.Reset();
                     wmiOk = false;
                     _wmiAvailable = false;
-                    gameSeenAt = null;
-                    noGameAt = null;
+                    _gameActive = false;
                     _status = "Выключено";
                     _games = "нет";
+                    stateKnown = false;
+                    lastGame = null;
+                    lastAc = null;
+                    pendingAt = null;
+                    pendingDone = false;
+                    _reapplyRequested = false;
+                    lastGamesText = string.Empty;
                     _stop.Wait(700);
                     continue;
                 }
@@ -166,10 +217,7 @@ internal sealed class Engine : IDisposable
                         wmiErrorLogged = false;
                         var mode = wmi.GetMode();
                         if (mode.HasValue)
-                        {
                             _modeText = PowerModeController.ModeName(mode.Value);
-                            _previousMode = mode.Value;
-                        }
                     }
                     else if (!wmiOk && (!wmiErrorLogged || previous))
                     {
@@ -184,11 +232,7 @@ internal sealed class Engine : IDisposable
                     lastDisplayProbe = now;
                     var mode = wmi.GetMode();
                     if (mode.HasValue)
-                    {
                         _modeText = PowerModeController.ModeName(mode.Value);
-                        if (!_applied)
-                            _previousMode = mode.Value;
-                    }
                 }
 
                 DetectionResult detection;
@@ -213,75 +257,92 @@ internal sealed class Engine : IDisposable
                 }
 
                 var acOnline = PowerStatus.IsAcOnline();
-                var acOk = !cfg.RequireAcPower || acOnline != false;
-                var wantPerformance = detection.Active && acOk;
+                var ac = acOnline != false; // null трактуем как сеть, как раньше
+                var game = detection.Active;
+                _gameActive = game;
+                _games = detection.GamesText;
 
-                if (wantPerformance)
+                var modes = cfg.Modes ?? new ModeMap();
+                var state = game
+                    ? (ac ? PowerState.GameAc : PowerState.GameBattery)
+                    : (ac ? PowerState.IdleAc : PowerState.IdleBattery);
+                var target = modes.Get(state);
+
+                if (!stateKnown)
                 {
-                    noGameAt = null;
-                    gameSeenAt ??= now;
+                    stateKnown = true;
+                    lastGame = game;
+                    lastAc = ac;
 
-                    if (!_applied
-                        && wmiOk
-                        && (now - gameSeenAt.Value).TotalSeconds >= cfg.StartDelaySeconds
-                        && (now - lastAttempt).TotalSeconds >= cfg.RetrySeconds)
+                    if (game)
                     {
-                        lastAttempt = now;
-                        var before = wmi.GetMode() ?? _previousMode;
-                        _previousMode = before;
-
-                        if (wmi.SetMode(cfg.GameMode, out var error))
-                        {
-                            _applied = true;
-                            _lastError = null;
-                            _modeText = PowerModeController.ModeName(cfg.GameMode);
-                            lastDisplayProbe = now;
-                            lastAttempt = DateTime.MinValue; // не задерживать обратное переключение
-                            Log.Info($"Режим {PowerModeController.ModeName(before)} → " +
-                                     $"{PowerModeController.ModeName(cfg.GameMode)} " +
-                                     $"({detection.GamesText}).");
-                        }
-                        else
-                        {
-                            _lastError = error;
-                            Log.Warn("Не удалось включить производительность: " + error);
-                        }
+                        pendingAt = now;
+                        pendingTarget = target;
+                        pendingReason = ModeMap.Describe(state);
+                        pendingDelay = cfg.StartDelaySeconds;
+                        pendingDone = false;
+                        Log.Info("Игра обнаружена при запуске: " + detection.GamesText + ".");
                     }
                 }
-                else
+                else if (lastGame != game || lastAc != ac)
                 {
-                    gameSeenAt = null;
-                    noGameAt ??= now;
+                    var leavingGame = lastGame == true && !game;
+                    lastGame = game;
+                    lastAc = ac;
 
-                    if (_applied
-                        && (now - noGameAt.Value).TotalSeconds >= cfg.EndDelaySeconds
-                        && (now - lastAttempt).TotalSeconds >= cfg.RetrySeconds)
+                    pendingAt = now;
+                    pendingTarget = target;
+                    pendingReason = ModeMap.Describe(state);
+                    pendingDelay = leavingGame ? cfg.EndDelaySeconds : cfg.StartDelaySeconds;
+                    pendingDone = false;
+                    Log.Info("Состояние: " + ModeMap.Describe(state) + ".");
+                }
+                else if (_reapplyRequested)
+                {
+                    _reapplyRequested = false;
+                    pendingAt = now;
+                    pendingTarget = target;
+                    pendingReason = "изменены настройки";
+                    pendingDelay = 0;
+                    pendingDone = false;
+                }
+
+                if (pendingAt.HasValue
+                    && !pendingDone
+                    && (now - pendingAt.Value).TotalSeconds >= pendingDelay
+                    && (now - lastAttempt).TotalSeconds >= cfg.RetrySeconds)
+                {
+                    if (wmiOk)
                     {
                         lastAttempt = now;
-                        if (TryRestore(wmi, cfg, detection.Active
-                                ? "игра идёт, но питание не от сети"
-                                : "игра завершена"))
+                        if (ApplyTarget(wmi, pendingTarget, pendingReason))
                         {
-                            lastAttempt = DateTime.MinValue;
+                            pendingDone = true;
+                            pendingAt = null;
+                            lastAttempt = DateTime.MinValue; // не задерживать следующее переключение
+
+                            // Игровая сессия закончилась: режим простоя стал новым
+                            // рабочим состоянием, возвращать его при выходе не нужно.
+                            if (!game)
+                            {
+                                _autoActive = false;
+                                _restoreMode = null;
+                            }
                         }
                     }
                 }
 
                 if (!wmiOk)
                     _status = "Lenovo WMI недоступен";
-                else if (_applied)
-                    _status = "Производительность";
-                else if (detection.Active && !acOk)
-                    _status = "Ожидание · нужна розетка";
+                else if (pendingAt.HasValue && !pendingDone)
+                    _status = ModeMap.Describe(state) + " · ожидание";
                 else
-                    _status = _modeText + " · ожидание";
+                    _status = ModeMap.Describe(state) + " · " + _modeText;
 
-                _games = detection.GamesText;
-
-                if (_applied != wasApplied)
+                if (_autoActive != lastAutoActive)
                 {
                     Log.Info("Состояние: " + _status + ". Игры: " + _games + ".");
-                    wasApplied = _applied;
+                    lastAutoActive = _autoActive;
                 }
 
                 _stop.Wait(Math.Max(500, cfg.PollIntervalMs));
@@ -293,23 +354,114 @@ internal sealed class Engine : IDisposable
         }
         finally
         {
-            if (_applied)
-                TryRestore(wmi, Config, "завершение работы AutoPowerMode");
+            if (_autoActive)
+                TryRestore(wmi, "завершение работы AutoPowerMode");
 
             Log.Info("Движок остановлен.");
         }
     }
 
-    private bool TryRestore(PowerModeController wmi, AppConfig cfg, string reason)
+    private bool ApplyTarget(PowerModeController wmi, int target, string reason)
     {
-        var target = cfg.ExitMode == 0 ? _previousMode : cfg.ExitMode;
+        var current = wmi.GetMode();
+        if (!current.HasValue)
+        {
+            _lastError = wmi.LastError ?? "WMI не вернул текущий режим.";
+            Log.Warn("Не удалось прочитать текущий режим: " + _lastError);
+            return false;
+        }
+
+        _modeText = PowerModeController.ModeName(current.Value);
+
+        if (target == 0)
+        {
+            Log.Info($"Режим не меняю ({reason}).");
+            return true;
+        }
+
+        uint desired;
+        if (target == -1)
+        {
+            if (!_restoreMode.HasValue)
+            {
+                Log.Info($"Прежний режим неизвестен, возвращать нечего ({reason}).");
+                return true;
+            }
+
+            desired = _restoreMode.Value;
+        }
+        else
+        {
+            desired = (uint)target;
+        }
+
+        if (!PowerModeController.IsSupportedMode(desired))
+            desired = 2;
+
+        if (current.Value == desired)
+        {
+            _modeText = PowerModeController.ModeName(desired);
+            if (target == -1)
+            {
+                _autoActive = false;
+                _restoreMode = null;
+            }
+
+            Log.Info($"Режим уже {PowerModeController.ModeName(desired)} ({reason}).");
+            return true;
+        }
+
+        for (var attempt = 1; attempt <= 2; attempt++)
+        {
+            if (wmi.SetMode(desired, out var error))
+            {
+                if (target == -1)
+                {
+                    _autoActive = false;
+                    _restoreMode = null;
+                }
+                else if (!_autoActive)
+                {
+                    _autoActive = true;
+                    _restoreMode = current.Value;
+                }
+
+                _lastError = null;
+                _modeText = PowerModeController.ModeName(desired);
+                Log.Info($"Режим {PowerModeController.ModeName(current.Value)} → " +
+                         $"{PowerModeController.ModeName(desired)} ({reason}).");
+                return true;
+            }
+
+            _lastError = error;
+            Log.Warn($"Не удалось переключить режим (попытка {attempt}): {error}");
+            Thread.Sleep(300);
+        }
+
+        return false;
+    }
+
+    private bool TryRestore(PowerModeController wmi, string reason)
+    {
+        if (!_autoActive)
+            return true;
+
+        if (!_restoreMode.HasValue)
+        {
+            _autoActive = false;
+            Log.Info("Прежний режим неизвестен, возврат не требуется (" + reason + ").");
+            return true;
+        }
+
+        var target = _restoreMode.Value;
         if (!PowerModeController.IsSupportedMode(target))
             target = 2;
 
         var current = wmi.GetMode();
         if (current.HasValue && current.Value == target)
         {
-            _applied = false;
+            _autoActive = false;
+            _restoreMode = null;
             _modeText = PowerModeController.ModeName(target);
             Log.Info($"Режим уже {PowerModeController.ModeName(target)} ({reason}).");
             return true;
@@ -319,7 +471,8 @@ internal sealed class Engine : IDisposable
         {
             if (wmi.SetMode(target, out var error))
             {
-                _applied = false;
+                _autoActive = false;
+                _restoreMode = null;
                 _lastError = null;
                 _modeText = PowerModeController.ModeName(target);
                 Log.Info($"Режим → {PowerModeController.ModeName(target)} ({reason}).");

@@ -37,5 +37,11 @@ namespace Vellum.Core.Interfaces
 
         /// <summary>Cancel and clean up a download.</summary>
         Task CancelAsync(string gameId);
+
+        /// <summary>Applies updated download/upload speed limits to an already-running engine.</summary>
+        Task ApplyRateLimitsAsync(CancellationToken ct = default) => Task.CompletedTask;
+
+        /// <summary>Stops an idle torrent sidecar process if no torrents are active.</summary>
+        bool TryStopIdleTorrentEngine() => true;
     }
 }

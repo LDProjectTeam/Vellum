@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
@@ -16,7 +17,7 @@ namespace Vellum.App.Views
     public partial class HomeView : UserControl
     {
         public static readonly DependencyProperty CatalogCardWidthProperty = DependencyProperty.Register(
-            nameof(CatalogCardWidth), typeof(double), typeof(HomeView), new PropertyMetadata(318d));
+            nameof(CatalogCardWidth), typeof(double), typeof(HomeView), new PropertyMetadata(312d));
 
         public double CatalogCardWidth => (double)GetValue(CatalogCardWidthProperty);
 
@@ -34,6 +35,8 @@ namespace Vellum.App.Views
         private bool _pendingCaptionSwap;
         private ImageSource? _displayedArtworkSource;
         private string? _displayedArtworkKey;
+        private int _featuredIndicatorIndex = -1;
+        private bool _featuredIndicatorMovePending;
 
         public HomeView()
         {
@@ -43,6 +46,11 @@ namespace Vellum.App.Views
             _visibleArtworkTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
             _visibleArtworkTimer.Tick += VisibleArtworkTimer_Tick;
             DataContextChanged += HomeView_DataContextChanged;
+            FeaturedIndicatorItems.LayoutUpdated += (_, _) =>
+            {
+                if (_featuredIndicatorMovePending)
+                    MoveFeaturedIndicatorToActive();
+            };
             SizeChanged += (_, _) =>
             {
                 UpdateCatalogCardWidth();
@@ -52,6 +60,7 @@ namespace Vellum.App.Views
             {
                 UpdateCatalogCardWidth();
                 ScheduleVisibleArtworkUpdate(CatalogScrollViewer);
+                RequestFeaturedIndicatorMove();
             };
             IsVisibleChanged += (_, e) =>
             {
@@ -76,6 +85,7 @@ namespace Vellum.App.Views
                 _viewModel.PropertyChanged += ViewModel_PropertyChanged;
                 _viewModel.FeaturedGameChanging += ViewModel_FeaturedGameChanging;
             }
+            RequestFeaturedIndicatorMove();
         }
 
         private void ViewModel_FeaturedGameChanging(GameCardViewModel? oldGame, GameCardViewModel? newGame)
@@ -85,6 +95,8 @@ namespace Vellum.App.Views
                 Dispatcher.Invoke(() => ViewModel_FeaturedGameChanging(oldGame, newGame));
                 return;
             }
+
+            RequestFeaturedIndicatorMove();
 
             // The binding has not switched to the new slide yet, so the element
             // that is on top still holds the outgoing artwork.
@@ -102,6 +114,135 @@ namespace Vellum.App.Views
             FeaturedContentTranslation.BeginAnimation(TranslateTransform.YProperty, null);
             FeaturedContent.Opacity = 1;
             FeaturedContentTranslation.Y = 0;
+        }
+
+        private void RequestFeaturedIndicatorMove()
+        {
+            _featuredIndicatorMovePending = true;
+            Dispatcher.BeginInvoke(
+                DispatcherPriority.Render,
+                new Action(MoveFeaturedIndicatorToActive));
+        }
+
+        private void MoveFeaturedIndicatorToActive()
+        {
+            if (!_featuredIndicatorMovePending)
+                return;
+
+            var viewModel = _viewModel;
+            if (viewModel == null || viewModel.FeaturedSlideIndicators.Count == 0)
+            {
+                _featuredIndicatorMovePending = false;
+                _featuredIndicatorIndex = -1;
+                FeaturedActiveIndicator.Opacity = 0;
+                return;
+            }
+
+            var targetIndex = -1;
+            for (var index = 0; index < viewModel.FeaturedSlideIndicators.Count; index++)
+            {
+                if (viewModel.FeaturedSlideIndicators[index].IsActive)
+                {
+                    targetIndex = index;
+                    break;
+                }
+            }
+            if (targetIndex < 0)
+                targetIndex = 0;
+
+            if (!TryGetFeaturedIndicatorCenter(targetIndex, out var targetCenter))
+                return;
+
+            _featuredIndicatorMovePending = false;
+            var targetX = targetCenter.X - FeaturedActiveIndicator.Width / 2;
+            var targetY = targetCenter.Y - FeaturedActiveIndicator.Height / 2;
+            var startX = FeaturedActiveIndicatorTranslation.X;
+            var startScale = FeaturedActiveIndicatorScale.ScaleX;
+
+            // Freeze the currently rendered frame before replacing a running
+            // animation, so rapid selections continue from that exact position.
+            FeaturedActiveIndicatorTranslation.BeginAnimation(TranslateTransform.XProperty, null);
+            FeaturedActiveIndicatorScale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+            FeaturedActiveIndicatorTranslation.Y = targetY;
+
+            if (_featuredIndicatorIndex < 0 || Math.Abs(targetX - startX) < 0.5)
+            {
+                FeaturedActiveIndicatorTranslation.X = targetX;
+                FeaturedActiveIndicatorScale.ScaleX = 1;
+                FeaturedActiveIndicator.Opacity = 1;
+                _featuredIndicatorIndex = targetIndex;
+                return;
+            }
+
+            var distance = Math.Abs(targetX - startX);
+            var duration = TimeSpan.FromMilliseconds(Math.Clamp(300 + distance * 0.8, 320, 520));
+            var stretchTime = TimeSpan.FromMilliseconds(duration.TotalMilliseconds * 0.45);
+
+            FeaturedActiveIndicatorTranslation.X = targetX;
+            FeaturedActiveIndicatorScale.ScaleX = 1;
+            FeaturedActiveIndicator.Opacity = 1;
+            _featuredIndicatorIndex = targetIndex;
+
+            var movement = new DoubleAnimation(startX, targetX, duration)
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut },
+                FillBehavior = FillBehavior.Stop
+            };
+            var stretch = new DoubleAnimationUsingKeyFrames { FillBehavior = FillBehavior.Stop };
+            stretch.KeyFrames.Add(new EasingDoubleKeyFrame(startScale, KeyTime.FromTimeSpan(TimeSpan.Zero)));
+            stretch.KeyFrames.Add(new EasingDoubleKeyFrame(4.2, KeyTime.FromTimeSpan(stretchTime))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            });
+            stretch.KeyFrames.Add(new EasingDoubleKeyFrame(1, KeyTime.FromTimeSpan(duration))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut }
+            });
+
+            FeaturedActiveIndicatorTranslation.BeginAnimation(TranslateTransform.XProperty, movement);
+            FeaturedActiveIndicatorScale.BeginAnimation(ScaleTransform.ScaleXProperty, stretch);
+        }
+
+        private bool TryGetFeaturedIndicatorCenter(int index, out Point center)
+        {
+            center = default;
+            if (index < 0 || index >= FeaturedIndicatorItems.Items.Count)
+                return false;
+
+            var container = FeaturedIndicatorItems.ItemContainerGenerator.ContainerFromIndex(index);
+            var button = FindVisualDescendant<Button>(container);
+            if (button == null || button.ActualWidth <= 0 || button.ActualHeight <= 0)
+                return false;
+
+            try
+            {
+                center = button.TransformToAncestor(FeaturedIndicatorHost).Transform(
+                    new Point(button.ActualWidth / 2, button.ActualHeight / 2));
+                return true;
+            }
+            catch (InvalidOperationException)
+            {
+                return false;
+            }
+        }
+
+        private static T? FindVisualDescendant<T>(DependencyObject? parent) where T : DependencyObject
+        {
+            if (parent == null)
+                return null;
+
+            var childCount = VisualTreeHelper.GetChildrenCount(parent);
+            for (var index = 0; index < childCount; index++)
+            {
+                var child = VisualTreeHelper.GetChild(parent, index);
+                if (child is T match)
+                    return match;
+
+                var descendant = FindVisualDescendant<T>(child);
+                if (descendant != null)
+                    return descendant;
+            }
+            return null;
         }
 
         /// <summary>
@@ -323,7 +464,7 @@ namespace Vellum.App.Views
         private void UpdateFeaturedText(GameCardViewModel? game)
         {
             FeaturedTitleText.Text = game?.Name ?? LocalizationManager.GetString("FeaturedFallbackTitle");
-            FeaturedDescriptionText.Text = game?.Description
+            FeaturedDescriptionText.Text = game?.HeroMetaDisplay
                 ?? LocalizationManager.GetString("FeaturedFallbackSubtitle");
         }
 
@@ -460,17 +601,59 @@ namespace Vellum.App.Views
 
         private void UpdateCatalogCardWidth()
         {
-            const double originalCardWidth = 318;
-            const double fiveColumnBreakpoint = 1200;
-            var cardWidth = ActualWidth < fiveColumnBreakpoint
-                ? originalCardWidth
-                : Math.Clamp((ActualWidth - 40) / 5 - 7, 220, originalCardWidth);
-            SetValue(CatalogCardWidthProperty, cardWidth);
+            const double maxCardWidth = 320;
+            const double preferredCardWidth = 280;
+            const double cardGap = 8;
+            const double contentMargin = 24;
+            const double catalogRightLayoutMargin = 4;
+
+            // The dedicated 12px scrollbar rail sits outside this viewport.
+            // Together with the final card's 8px gap and the 4px layout margin,
+            // it forms the same 24px outer gutter as on the left.
+            var horizontalLayoutMargins = contentMargin + catalogRightLayoutMargin;
+            var viewportWidth = CatalogScrollViewer.ViewportWidth > 0
+                ? CatalogScrollViewer.ViewportWidth
+                : ActualWidth;
+            var availableWidth = Math.Max(0, viewportWidth - horizontalLayoutMargins);
+
+            // Grow through two, three, four and five columns instead of jumping
+            // directly from three wide cards to five narrow ones at one breakpoint.
+            var columns = Math.Clamp(
+                (int)Math.Floor((availableWidth + cardGap) / (preferredCardWidth + cardGap)),
+                1,
+                5);
+            var cardWidth = Math.Min(
+                maxCardWidth,
+                (availableWidth - columns * cardGap) / columns);
+
+            SetValue(CatalogCardWidthProperty, Math.Max(220, cardWidth));
+        }
+
+        private void CatalogScrollViewer_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+        {
+            if (e.Handled)
+                return;
+
+            // Scroll the catalog before a nested horizontal ScrollViewer (the
+            // discovery tabs) or another child can consume the vertical wheel.
+            const double standardWheelDelta = 120;
+            const double scrollLineHeight = 16;
+            var scrollLines = Math.Max(1, SystemParameters.WheelScrollLines);
+            var scrollDistance = e.Delta / standardWheelDelta * scrollLines * scrollLineHeight;
+            CatalogScrollViewer.ScrollToVerticalOffset(
+                CatalogScrollViewer.VerticalOffset - scrollDistance);
+            e.Handled = true;
         }
 
         private void CatalogScrollViewer_ScrollChanged(object sender, ScrollChangedEventArgs e)
         {
-            if (sender is not ScrollViewer scrollViewer || DataContext is not MainViewModel viewModel)
+            if (sender is not ScrollViewer scrollViewer)
+                return;
+
+            if (e.ViewportWidthChange != 0)
+                UpdateCatalogCardWidth();
+
+            if (DataContext is not MainViewModel viewModel)
                 return;
 
             ScheduleVisibleArtworkUpdate(scrollViewer);

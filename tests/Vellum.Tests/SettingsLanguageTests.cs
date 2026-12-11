@@ -114,5 +114,25 @@ namespace Vellum.Tests
             using var document = JsonDocument.Parse(await File.ReadAllTextAsync(_settingsFilePath));
             Assert.Equal("uk", document.RootElement.GetProperty("Language").GetString());
         }
+
+        [Fact]
+        public async Task SaveAsync_RaisesSettingsSavedEvent_WhenContentChanges()
+        {
+            var service = new SettingsService(NullLogger<SettingsService>.Instance);
+            var savedCount = 0;
+            service.SettingsSaved += (_, _) => savedCount++;
+
+            service.Settings.Language = "en";
+            await service.SaveAsync();
+            Assert.Equal(1, savedCount);
+
+            // Second identical save is skipped and does not spuriously re-fire.
+            await service.SaveAsync();
+            Assert.Equal(1, savedCount);
+
+            service.Settings.MaxConcurrentDownloads = 3;
+            await service.SaveAsync();
+            Assert.Equal(2, savedCount);
+        }
     }
 }

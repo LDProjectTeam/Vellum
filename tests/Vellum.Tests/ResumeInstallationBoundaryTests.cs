@@ -256,6 +256,7 @@ public sealed class ResumeInstallationBoundaryTests
     {
         public AppSettings Settings { get; set; } = new() { MaxConcurrentDownloads = 2 };
         public bool IsFirstRun => false;
+        public event EventHandler? SettingsSaved { add { } remove { } }
         public void Load() { }
         public Task LoadAsync() => Task.CompletedTask;
         public void Save() { }

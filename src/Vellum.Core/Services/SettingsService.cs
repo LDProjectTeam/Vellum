@@ -21,6 +21,8 @@ namespace Vellum.Core.Services
 
         public AppSettings Settings { get; private set; } = new();
 
+        public event EventHandler? SettingsSaved;
+
         private readonly SemaphoreSlim _saveLock = new(1, 1);
         private string? _lastSavedJson;
         private bool _loaded;
@@ -158,10 +160,12 @@ namespace Vellum.Core.Services
 
                 _lastSavedJson = json;
                 _logger.LogDebug("Settings saved.");
+                SettingsSaved?.Invoke(this, EventArgs.Empty);
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Failed to save settings.");
+                throw;
             }
             finally
             {

@@ -25,6 +25,15 @@ internal sealed class PowerModeController
         _ => $"Режим {mode}"
     };
 
+    /// <summary>Название цели переключения, включая «не менять» и «вернуть прежний».</summary>
+    public static string TargetName(int target) => target switch
+    {
+        -1 => "Вернуть прежний",
+        0 => "Не менять",
+        _ when IsSupportedMode((uint)target) => ModeName((uint)target),
+        _ => $"Режим {target}"
+    };
+
     public bool TryInitialize(out string? error)
     {
         error = null;
@@ -41,7 +50,8 @@ internal sealed class PowerModeController
                 {
                     try
                     {
-                        using var outParams = obj.InvokeMethod("GetSmartFanMode", Array.Empty<object>()) as ManagementBaseObject;
+                        using var inParams = obj.GetMethodParameters("GetSmartFanMode");
+                        using var outParams = obj.InvokeMethod("GetSmartFanMode", inParams, null) as ManagementBaseObject;
                         if (outParams?["Data"] != null)
                         {
                             error = null;
@@ -83,7 +93,8 @@ internal sealed class PowerModeController
             {
                 using (obj)
                 {
-                    using var outParams = obj.InvokeMethod("GetSmartFanMode", Array.Empty<object>()) as ManagementBaseObject;
+                    using var inParams = obj.GetMethodParameters("GetSmartFanMode");
+                    using var outParams = obj.InvokeMethod("GetSmartFanMode", inParams, null) as ManagementBaseObject;
                     var data = outParams?["Data"];
                     if (data != null)
                         return Convert.ToUInt32(data);

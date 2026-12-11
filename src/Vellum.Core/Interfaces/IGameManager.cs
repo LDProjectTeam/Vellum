@@ -80,6 +80,12 @@ namespace Vellum.Core.Interfaces
         /// <summary>Re-evaluates the download queue when MaxConcurrentDownloads changes.</summary>
         void NotifyMaxConcurrentDownloadsChanged();
 
+        /// <summary>Pushes updated download/upload speed limits to an active torrent engine.</summary>
+        Task NotifyRateLimitsChangedAsync(CancellationToken ct = default) => Task.CompletedTask;
+
+        /// <summary>Stops an idle torrent sidecar process if no torrents are active.</summary>
+        bool TryStopIdleTorrentEngine() => true;
+
         /// <summary>Dismisses a completed download from the session's completed list without deleting files.</summary>
         void DismissCompletedDownload(string gameId);
 

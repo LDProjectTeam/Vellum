@@ -495,5 +495,11 @@ namespace Vellum.Core.Services
             _paused.Clear();
             _torrent.Dispose();
         }
+
+        public Task ApplyRateLimitsAsync(CancellationToken ct = default)
+            => _torrent.ApplyRateLimitsAsync(ct);
+
+        public bool TryStopIdleTorrentEngine()
+            => _torrent.StopIdleSidecar();
     }
 }

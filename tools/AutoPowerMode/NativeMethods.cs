@@ -26,6 +26,7 @@ internal static class NativeMethods
     public const int NIF_TIP = 0x00000004;
 
     public const int MF_STRING = 0x00000000;
+    public const int MF_POPUP = 0x00000010;
     public const int MF_SEPARATOR = 0x00000800;
     public const int MF_CHECKED = 0x00000008;
     public const int MF_GRAYED = 0x00000001;

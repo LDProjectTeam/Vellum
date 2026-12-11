@@ -9,25 +9,106 @@
              d:DataContext="{d:DesignInstance Type=vm:MainViewModel}">
 
     <UserControl.Resources>
+        <Style x:Key="CatalogScrollViewerStyle"
+               TargetType="ScrollViewer"
+               BasedOn="{StaticResource {x:Type ScrollViewer}}">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ScrollViewer">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="12" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <ScrollContentPresenter Grid.Column="0" Grid.Row="0"
+                                                    CanContentScroll="{TemplateBinding CanContentScroll}" />
+                            <ScrollBar x:Name="PART_VerticalScrollBar"
+                                       Grid.Column="1" Grid.Row="0"
+                                       Width="12"
+                                       Margin="0,8,0,8"
+                                       Value="{TemplateBinding VerticalOffset}"
+                                       Maximum="{TemplateBinding ScrollableHeight}"
+                                       ViewportSize="{TemplateBinding ViewportHeight}"
+                                       Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}"
+                                       Opacity="0.8" />
+                            <ScrollBar x:Name="PART_HorizontalScrollBar"
+                                       Grid.Column="0" Grid.Row="1"
+                                       Orientation="Horizontal"
+                                       Value="{TemplateBinding HorizontalOffset}"
+                                       Maximum="{TemplateBinding ScrollableWidth}"
+                                       ViewportSize="{TemplateBinding ViewportWidth}"
+                                       Visibility="{TemplateBinding ComputedHorizontalScrollBarVisibility}"
+                                       Opacity="0.8" />
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style x:Key="FeaturedCarouselButton" TargetType="Button">
-            <Setter Property="Width" Value="42" />
-            <Setter Property="Height" Value="54" />
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderBrush" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Foreground" Value="#D8FFFFFF" />
+            <Setter Property="Width" Value="40" />
+            <Setter Property="Height" Value="40" />
+            <Setter Property="Background" Value="#66141415" />
+            <Setter Property="BorderBrush" Value="#40FFFFFF" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Foreground" Value="#E6FFFFFF" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="FocusVisualStyle" Value="{StaticResource VellumFocusVisualStyle}" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <Border x:Name="CarouselBorder"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="8">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+                                <Setter TargetName="CarouselBorder" Property="Background" Value="#B3141415" />
+                                <Setter Property="Foreground" Value="{StaticResource PureWhiteBrush}" />
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter Property="Opacity" Value="0.65" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="DiscoveryTabButtonStyle" TargetType="Button">
+            <Setter Property="FocusVisualStyle" Value="{StaticResource VellumFocusVisualStyle}" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="12,0" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="TabBorder"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="TabBorder" Property="Background" Value="{StaticResource SurfaceLowerBrush}" />
+                                <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="TabBorder" Property="Background" Value="{StaticResource ControlSelectedBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.4" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -54,8 +135,12 @@
     </UserControl.Resources>
 
     <Grid Background="{StaticResource BgDarkBrush}">
-        <ScrollViewer x:Name="CatalogScrollViewer" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
-                              ScrollChanged="CatalogScrollViewer_ScrollChanged">
+        <ScrollViewer x:Name="CatalogScrollViewer"
+                      Style="{StaticResource CatalogScrollViewerStyle}"
+                      VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled"
+                      PreviewMouseWheel="CatalogScrollViewer_PreviewMouseWheel"
+                      ScrollChanged="CatalogScrollViewer_ScrollChanged">
             <StackPanel>
                 <!-- Featured game -->
                 <Border x:Name="FeaturedHero" Height="294" Margin="0,0,0,0" ClipToBounds="True" Background="{StaticResource SurfaceDeepBrush}">
@@ -65,9 +150,9 @@
                         <Grid x:Name="FeaturedFallbackBackdrop" IsHitTestVisible="False">
                             <Grid.Background>
                                 <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                    <GradientStop Color="#232A34" Offset="0" />
-                                    <GradientStop Color="#181D24" Offset="0.55" />
-                                    <GradientStop Color="#0F1216" Offset="1" />
+                                    <GradientStop Color="#202023" Offset="0" />
+                                    <GradientStop Color="#1A1A1C" Offset="0.55" />
+                                    <GradientStop Color="#101011" Offset="1" />
                                 </LinearGradientBrush>
                             </Grid.Background>
                         </Grid>
@@ -79,12 +164,12 @@
                                 <Image.Style>
                                     <Style TargetType="Image">
                                         <Setter Property="Stretch" Value="UniformToFill" />
-                                        <Setter Property="Opacity" Value="0.8" />
+                                        <Setter Property="Opacity" Value="0.92" />
                                         <Setter Property="HorizontalAlignment" Value="Stretch" />
                                         <Setter Property="VerticalAlignment" Value="Stretch" />
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding FeaturedGame.HasBannerArtwork}" Value="False">
-                                                <Setter Property="Opacity" Value="0.85" />
+                                                <Setter Property="Opacity" Value="0.9" />
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
@@ -92,24 +177,36 @@
                             </Image>
                         </Grid>
                         <Grid x:Name="PreviousFeaturedArtwork" Opacity="0" IsHitTestVisible="False">
-                            <Image x:Name="PreviousHeroImage" Stretch="UniformToFill" Opacity="0.8" />
+                            <Image x:Name="PreviousHeroImage" Stretch="UniformToFill" Opacity="0.92" />
                         </Grid>
-                        <Border>
+                        <!-- Neutral artwork masks reserve a calm reading area on the left
+                             without tinting the game art or hiding its focal point. -->
+                        <Border IsHitTestVisible="False">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                    <GradientStop Color="#E60F0F10" Offset="0" />
+                                    <GradientStop Color="#CC0F0F10" Offset="0.28" />
+                                    <GradientStop Color="#660F0F10" Offset="0.58" />
+                                    <GradientStop Color="#000F0F10" Offset="0.9" />
+                                </LinearGradientBrush>
+                            </Border.Background>
+                        </Border>
+                        <Border IsHitTestVisible="False">
                             <Border.Background>
                                 <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                    <GradientStop Color="#12111111" Offset="0" />
-                                    <GradientStop Color="#22111111" Offset="0.48" />
-                                    <GradientStop Color="#F2111111" Offset="1" />
+                                    <GradientStop Color="#08141415" Offset="0" />
+                                    <GradientStop Color="#33141415" Offset="0.42" />
+                                    <GradientStop Color="#F2141415" Offset="1" />
                                 </LinearGradientBrush>
                             </Border.Background>
                         </Border>
                         <StackPanel x:Name="FeaturedContent" VerticalAlignment="Bottom" Opacity="1">
                             <StackPanel.Style>
                                 <Style TargetType="StackPanel">
-                                    <Setter Property="Margin" Value="76,24,76,24" />
+                                    <Setter Property="Margin" Value="24,24,24,24" />
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding FeaturedGame.HasBannerArtwork}" Value="False">
-                                            <Setter Property="Margin" Value="76,24,205,24" />
+                                            <Setter Property="Margin" Value="24,24,205,24" />
                                         </DataTrigger>
                                         <!-- Do not show the offline/empty caption while the
                                              first slide is still loading. -->
@@ -127,19 +224,21 @@
                                 <TranslateTransform x:Name="FeaturedContentTranslation" />
                             </StackPanel.RenderTransform>
                             <TextBlock Text="{DynamicResource FeaturedRecommended}"
-                                       FontSize="12" FontWeight="Medium"
-                                       Foreground="{StaticResource TextSecondaryBrush}"
-                                       HorizontalAlignment="Left" Margin="0,0,0,12" />
+                                       FontSize="11" FontWeight="Medium"
+                                       Foreground="{StaticResource TextDimBrush}"
+                                       HorizontalAlignment="Left" Margin="0,0,0,8" />
                             <TextBlock x:Name="FeaturedTitleText" Text="{DynamicResource FeaturedFallbackTitle}"
-                                       FontSize="32" FontWeight="SemiBold" Foreground="{StaticResource PureWhiteBrush}" TextTrimming="CharacterEllipsis" />
+                                       FontSize="30" FontWeight="Medium" Foreground="{StaticResource PureWhiteBrush}"
+                                       TextTrimming="CharacterEllipsis" MaxWidth="860" HorizontalAlignment="Left" />
                             <TextBlock x:Name="FeaturedDescriptionText"
                                        Text="{DynamicResource FeaturedFallbackSubtitle}"
-                                       FontSize="13" Foreground="#D1D5DB" TextTrimming="CharacterEllipsis" MaxWidth="700"
-                                       HorizontalAlignment="Left" Margin="0,5,0,16" />
+                                       FontFamily="Consolas" FontSize="12" Foreground="{StaticResource TextDimBrush}"
+                                       TextTrimming="CharacterEllipsis" MaxWidth="700"
+                                       HorizontalAlignment="Left" Margin="0,6,0,16" />
                             <StackPanel Orientation="Horizontal">
-                                <Button Content="{DynamicResource ActionInstallPlay}" Style="{StaticResource PrimaryButtonStyle}" Padding="20,10"
-                                        Command="{Binding FeaturedGame.PrimaryActionCommand}" Margin="0,0,10,0" />
-                                <Button Content="{DynamicResource ActionDetails}" Style="{StaticResource SecondaryButtonStyle}" Padding="18,10"
+                                <Button Content="{Binding FeaturedGame.PrimaryActionText, FallbackValue={StaticResource ActionInstallPlay}}" Style="{StaticResource PrimaryButtonStyle}" Height="40" Padding="20,0"
+                                        Command="{Binding FeaturedGame.PrimaryActionCommand}" Margin="0,0,8,0" />
+                                <Button Content="{DynamicResource ActionDetails}" Style="{StaticResource SecondaryButtonStyle}" Height="40" Padding="20,0"
                                         Command="{Binding FeaturedGame.OpenDetailsCommand}" />
                             </StackPanel>
                         </StackPanel>
@@ -154,27 +253,29 @@
                                IsHitTestVisible="False"
                                RenderOptions.BitmapScalingMode="HighQuality" />
 
-                        <Button HorizontalAlignment="Left" VerticalAlignment="Center" Margin="14,0,0,0"
+                        <Button HorizontalAlignment="Left" VerticalAlignment="Top" Margin="14,16,0,0"
                                 Style="{StaticResource FeaturedCarouselButton}"
                                 Command="{Binding PreviousFeaturedGameCommand}"
                                 Visibility="{Binding HasFeaturedCarousel, Converter={StaticResource BoolToVis}}"
                                 AutomationProperties.Name="{DynamicResource A11yPreviousFeaturedGame}">
-                            <Path Data="M14,4 L6,12 L14,20" Width="12" Height="18" Stretch="Fill"
+                            <Path Data="M14,4 L6,12 L14,20" Width="11" Height="16" Stretch="Fill"
                                   Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                  StrokeThickness="2" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                                  StrokeThickness="1.5" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
                         </Button>
-                        <Button HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,14,0"
+                        <Button HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,16,14,0"
                                 Style="{StaticResource FeaturedCarouselButton}"
                                 Command="{Binding NextFeaturedGameCommand}"
                                 Visibility="{Binding HasFeaturedCarousel, Converter={StaticResource BoolToVis}}"
                                 AutomationProperties.Name="{DynamicResource A11yNextFeaturedGame}">
-                            <Path Data="M6,4 L14,12 L6,20" Width="12" Height="18" Stretch="Fill"
+                            <Path Data="M6,4 L14,12 L6,20" Width="11" Height="16" Stretch="Fill"
                                   Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                  StrokeThickness="2" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                                  StrokeThickness="1.5" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
                         </Button>
-                        <ItemsControl HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,76,18"
-                                      ItemsSource="{Binding FeaturedSlideIndicators}"
-                                      Visibility="{Binding HasFeaturedCarousel, Converter={StaticResource BoolToVis}}">
+                        <Grid x:Name="FeaturedIndicatorHost"
+                              HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,32,18"
+                              Visibility="{Binding HasFeaturedCarousel, Converter={StaticResource BoolToVis}}">
+                            <ItemsControl x:Name="FeaturedIndicatorItems"
+                                          ItemsSource="{Binding FeaturedSlideIndicators}">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
                                     <StackPanel Orientation="Horizontal" />
@@ -182,126 +283,133 @@
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Button Style="{StaticResource FeaturedCarouselDotButton}"
+                                    <Button x:Name="IndicatorButton"
+                                            Style="{StaticResource FeaturedCarouselDotButton}"
                                             Command="{Binding DataContext.SelectFeaturedGameCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                             CommandParameter="{Binding Index}"
                                             ToolTip="{Binding AutomationName}"
                                             AutomationProperties.Name="{Binding AutomationName}">
-                                        <Border CornerRadius="4">
-                                            <Border.Style>
-                                                <Style TargetType="Border">
-                                                    <Setter Property="Width" Value="7" />
-                                                    <Setter Property="Background" Value="#A6FFFFFF" />
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding IsActive}" Value="True">
-                                                            <Setter Property="Width" Value="20" />
-                                                            <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </Border.Style>
+                                        <Border x:Name="IndicatorTrack"
+                                                Width="6" Height="4"
+                                                CornerRadius="2"
+                                                Background="#8CFFFFFF"
+                                                Opacity="0.85"
+                                                RenderTransformOrigin="0.5,0.5">
+                                            <Border.RenderTransform>
+                                                <ScaleTransform />
+                                            </Border.RenderTransform>
                                         </Border>
                                     </Button>
+                                    <DataTemplate.Triggers>
+                                        <Trigger SourceName="IndicatorButton" Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="IndicatorTrack" Property="Opacity" Value="1" />
+                                        </Trigger>
+                                        <Trigger SourceName="IndicatorButton" Property="IsPressed" Value="True">
+                                            <Setter TargetName="IndicatorTrack" Property="Opacity" Value="0.7" />
+                                            <Setter TargetName="IndicatorTrack" Property="RenderTransform">
+                                                <Setter.Value>
+                                                    <ScaleTransform ScaleX="0.9" ScaleY="0.9" />
+                                                </Setter.Value>
+                                            </Setter>
+                                        </Trigger>
+                                    </DataTemplate.Triggers>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
-                        </ItemsControl>
+                            </ItemsControl>
+                            <Border x:Name="FeaturedActiveIndicator"
+                                    Width="6" Height="4"
+                                    CornerRadius="2"
+                                    Background="{StaticResource PureWhiteBrush}"
+                                    HorizontalAlignment="Left" VerticalAlignment="Top"
+                                    RenderTransformOrigin="0.5,0.5"
+                                    Panel.ZIndex="2"
+                                    IsHitTestVisible="False"
+                                    Opacity="0">
+                                <Border.RenderTransform>
+                                    <TransformGroup>
+                                        <ScaleTransform x:Name="FeaturedActiveIndicatorScale" />
+                                        <TranslateTransform x:Name="FeaturedActiveIndicatorTranslation" />
+                                    </TransformGroup>
+                                </Border.RenderTransform>
+                            </Border>
+                        </Grid>
                     </Grid>
                 </Border>
 
                 <!-- Discovery filters and existing catalogue controls -->
-                <Grid Margin="15,18,15,18">
+                <Grid Margin="24,16,12,16">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <ScrollViewer HorizontalAlignment="Stretch" VerticalAlignment="Center" Margin="6,0,0,0"
-                                  HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Button Height="38" Padding="11,0" Margin="0,0,6,0"
+                    <Border Grid.Column="0"
+                            Background="{StaticResource SurfaceDeepBrush}"
+                            CornerRadius="10"
+                            Padding="4"
+                            VerticalAlignment="Center">
+                        <ScrollViewer HorizontalAlignment="Stretch" VerticalAlignment="Center"
+                                      HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Content="{DynamicResource TabTrending}" FontSize="13" Height="28" Padding="12,0" Margin="0"
                                 Command="{Binding SetDiscoveryTabCommand}" CommandParameter="Trending">
                             <Button.Style>
-                                <Style TargetType="Button" BasedOn="{StaticResource SecondaryButtonStyle}">
+                                <Style TargetType="Button" BasedOn="{StaticResource DiscoveryTabButtonStyle}">
+                                    <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding SelectedDiscoveryTab}" Value="Trending">
-                                            <Setter Property="Background" Value="{StaticResource ControlSelectedBrush}" />
-                                            <Setter Property="Foreground" Value="{StaticResource PureWhiteBrush}" />
+                                            <Setter Property="Background" Value="{StaticResource SurfaceRaisedBrush}" />
+                                            <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>
                             </Button.Style>
-                            <StackPanel Orientation="Horizontal">
-                                <Viewbox Width="16" Height="16" Margin="0,0,6,0" VerticalAlignment="Center">
-                                    <Path Data="M2,16 L7,11 L10,14 L18,5 M13,5 H18 V10" Fill="Transparent" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                          StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
-                                </Viewbox>
-                                <TextBlock Text="{DynamicResource TabTrending}" VerticalAlignment="Center" />
-                            </StackPanel>
                         </Button>
-                        <Button Height="38" Padding="11,0" Margin="0,0,6,0"
+                        <Button Content="{DynamicResource TabTopDownloads}" FontSize="13" Height="28" Padding="12,0" Margin="0"
                                 Command="{Binding SetDiscoveryTabCommand}" CommandParameter="TopDownloads">
                             <Button.Style>
-                                <Style TargetType="Button" BasedOn="{StaticResource SecondaryButtonStyle}">
+                                <Style TargetType="Button" BasedOn="{StaticResource DiscoveryTabButtonStyle}">
+                                    <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding SelectedDiscoveryTab}" Value="TopDownloads">
-                                            <Setter Property="Background" Value="{StaticResource ControlSelectedBrush}" />
-                                            <Setter Property="Foreground" Value="{StaticResource PureWhiteBrush}" />
+                                            <Setter Property="Background" Value="{StaticResource SurfaceRaisedBrush}" />
+                                            <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>
                             </Button.Style>
-                            <StackPanel Orientation="Horizontal">
-                                <Viewbox Width="16" Height="16" Margin="0,0,6,0" VerticalAlignment="Center">
-                                    <Path Data="M12,2 V15 M7,10 L12,15 L17,10 M4,18 V21 H20 V18" Fill="Transparent" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                          StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
-                                </Viewbox>
-                                <TextBlock Text="{DynamicResource TabTopDownloads}" VerticalAlignment="Center" />
-                            </StackPanel>
                         </Button>
-                        <Button Height="38" Padding="11,0" Margin="0,0,6,0"
+                        <Button Content="{DynamicResource TabReleaseDate}" FontSize="13" Height="28" Padding="12,0" Margin="0"
                                 Command="{Binding SetDiscoveryTabCommand}" CommandParameter="ReleaseDate">
                             <Button.Style>
-                                <Style TargetType="Button" BasedOn="{StaticResource SecondaryButtonStyle}">
+                                <Style TargetType="Button" BasedOn="{StaticResource DiscoveryTabButtonStyle}">
+                                    <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding SelectedDiscoveryTab}" Value="ReleaseDate">
-                                            <Setter Property="Background" Value="{StaticResource ControlSelectedBrush}" />
-                                            <Setter Property="Foreground" Value="{StaticResource PureWhiteBrush}" />
+                                            <Setter Property="Background" Value="{StaticResource SurfaceRaisedBrush}" />
+                                            <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>
                             </Button.Style>
-                            <StackPanel Orientation="Horizontal">
-                                <Viewbox Width="16" Height="16" Margin="0,0,6,0" VerticalAlignment="Center">
-                                    <Path Data="M4,5 H20 V20 H4 Z M4,9 H20 M8,3 V7 M16,3 V7" Fill="Transparent" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                          StrokeThickness="1.6" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
-                                </Viewbox>
-                                <TextBlock Text="{DynamicResource TabReleaseDate}" VerticalAlignment="Center" />
-                            </StackPanel>
                         </Button>
-                        <Button Height="38" Padding="11,0" Margin="0,0,6,0"
+                        <Button Content="{DynamicResource TabRepackDate}" FontSize="13" Height="28" Padding="12,0" Margin="0"
                                 Command="{Binding SetDiscoveryTabCommand}" CommandParameter="RepackDate"
                                 ToolTip="{DynamicResource TabRepackDateHint}"
                                 ToolTipService.Placement="Top">
                             <Button.Style>
-                                <Style TargetType="Button" BasedOn="{StaticResource SecondaryButtonStyle}">
+                                <Style TargetType="Button" BasedOn="{StaticResource DiscoveryTabButtonStyle}">
+                                    <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding SelectedDiscoveryTab}" Value="RepackDate">
-                                            <Setter Property="Background" Value="{StaticResource ControlSelectedBrush}" />
-                                            <Setter Property="Foreground" Value="{StaticResource PureWhiteBrush}" />
+                                            <Setter Property="Background" Value="{StaticResource SurfaceRaisedBrush}" />
+                                            <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>
                             </Button.Style>
-                            <StackPanel Orientation="Horizontal">
-                                <Viewbox Width="16" Height="16" Margin="0,0,6,0" VerticalAlignment="Center">
-                                    <Path Data="M12,2 L21,7 V17 L12,22 L3,17 V7 Z M3,7 L12,12 L21,7 M12,12 V22" Fill="Transparent"
-                                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                          StrokeThickness="1.5" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
-                                </Viewbox>
-                                <TextBlock Text="{DynamicResource TabRepackDate}" VerticalAlignment="Center" />
-                            </StackPanel>
                         </Button>
-                        <Button Height="38" Padding="10,0" Margin="0,0,6,0"
-                                Style="{StaticResource SecondaryButtonStyle}"
+                        <Button Height="28" Padding="12,0" Margin="0" FontSize="13"
+                                Style="{StaticResource DiscoveryTabButtonStyle}"
                                 Command="{Binding ToggleReleaseDateOrderCommand}"
                                 ToolTip="{DynamicResource SortDirectionHint}"
                                 ToolTipService.Placement="Top"
@@ -315,78 +423,70 @@
                                 </Viewbox>
                             </StackPanel>
                         </Button>
-                        <Button Height="38" Padding="11,0" Margin="0,0,6,0"
+                        <Button Content="{DynamicResource TabAlphabetical}" FontSize="13" Height="28" Padding="12,0" Margin="0"
                                 Command="{Binding SetDiscoveryTabCommand}" CommandParameter="Alphabetical">
                             <Button.Style>
-                                <Style TargetType="Button" BasedOn="{StaticResource SecondaryButtonStyle}">
+                                <Style TargetType="Button" BasedOn="{StaticResource DiscoveryTabButtonStyle}">
+                                    <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding SelectedDiscoveryTab}" Value="Alphabetical">
-                                            <Setter Property="Background" Value="{StaticResource ControlSelectedBrush}" />
-                                            <Setter Property="Foreground" Value="{StaticResource PureWhiteBrush}" />
+                                            <Setter Property="Background" Value="{StaticResource SurfaceRaisedBrush}" />
+                                            <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>
                             </Button.Style>
-                            <StackPanel Orientation="Horizontal">
-                                <Viewbox Width="16" Height="16" Margin="0,0,6,0" VerticalAlignment="Center">
-                                    <Path Data="M2,19 L7,5 L12,19 M4,14 H10 M15,5 H22 L15,12 H22 M15,19 H22" Fill="Transparent" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                          StrokeThickness="1.4" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
-                                </Viewbox>
-                                <TextBlock Text="{DynamicResource TabAlphabetical}" VerticalAlignment="Center" />
+                        </Button>
+                        <Button Content="{DynamicResource TabSurprise}" FontSize="13" Height="28" Padding="12,0"
+                                Style="{StaticResource DiscoveryTabButtonStyle}"
+                                Foreground="{StaticResource TextSecondaryBrush}"
+                                Command="{Binding SurpriseMeCommand}" />
                             </StackPanel>
-                        </Button>
-                        <Button Style="{StaticResource SecondaryButtonStyle}" Width="38" Height="38"
-                                Margin="0,0,6,0" Padding="0"
-                                Command="{Binding SurpriseMeCommand}"
-                                ToolTip="{DynamicResource TabSurprise}"
-                                ToolTipService.Placement="Top">
-                            <Viewbox Width="16" Height="16" VerticalAlignment="Center">
-                                <Path Data="M10,1 L12,7 L18,9 L12,11 L10,17 L8,11 L2,9 L8,7 Z M17,14 L18,17 L21,18 L18,19 L17,22 L16,19 L13,18 L16,17 Z" Fill="Transparent" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                      StrokeThickness="1.3" StrokeLineJoin="Round" />
-                            </Viewbox>
-                        </Button>
-                    </StackPanel>
-                    </ScrollViewer>
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        </ScrollViewer>
+                    </Border>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
                         <Button ToolTip="{DynamicResource ActionRefresh}"
                                 ToolTipService.Placement="Top"
                                 Style="{StaticResource SecondaryButtonStyle}"
-                                Width="112" Height="38"
+                                Height="36" Padding="14,0"
                                 Command="{Binding RefreshCatalogCommand}">
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <Viewbox Width="15" Height="15" Margin="0,0,7,0">
+                                <Viewbox Width="14" Height="14" Margin="0,0,6,0">
                                     <Path Data="M18,7 A8,8 0 0 0 4,5 L2,7 M2,3 V7 H6 M2,13 A8,8 0 0 0 16,15 L18,13 M18,17 V13 H14" Fill="Transparent"
-                                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.5" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
                                 </Viewbox>
-                                <TextBlock Text="{DynamicResource ActionRefresh}" VerticalAlignment="Center" />
+                                <TextBlock Text="{DynamicResource ActionRefresh}" FontSize="13" VerticalAlignment="Center" />
                             </StackPanel>
                         </Button>
                     </StackPanel>
                 </Grid>
 
-                <TextBlock Text="{Binding SectionTitle}" FontSize="20" FontWeight="SemiBold"
-                           Foreground="{StaticResource TextPrimaryBrush}" Margin="21,0,15,14" />
+                <TextBlock Text="{Binding SectionTitle}" FontSize="18" FontWeight="Medium"
+                           Foreground="{StaticResource TextPrimaryBrush}" Margin="24,0,12,12" />
 
                 <Border Visibility="{Binding IsSearchingOnline, Converter={StaticResource BoolToVis}}"
-                        Background="{StaticResource CardBgBrush}" CornerRadius="8" Padding="18,12" Margin="24,0,24,16"
-                        BorderBrush="{DynamicResource AccentBrush}" BorderThickness="0">
+                        Background="{StaticResource SurfaceDeepBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
+                        CornerRadius="8" Padding="14,10" Margin="24,0,12,16">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <ProgressBar IsIndeterminate="True" Width="80" Height="4" Margin="0,0,14,0"
+                        <ProgressBar IsIndeterminate="True" Width="72" Height="4" Margin="0,0,12,0"
+                                     Style="{StaticResource ModernProgressBar}"
                                      Foreground="{DynamicResource AccentBrush}" Background="{StaticResource SurfaceRaisedBrush}" BorderThickness="0" />
-                        <TextBlock Text="{DynamicResource SearchUpdating}" FontSize="13" Foreground="{StaticResource PureWhiteBrush}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        <TextBlock Text="{DynamicResource SearchUpdating}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
                     </StackPanel>
                 </Border>
 
-                <ItemsControl ItemsSource="{Binding DisplayedCatalogGames}" Margin="15,0,0,24">
+                <!-- The final card's 8px gap, 4px layout margin and 12px
+                     scrollbar rail combine into the 24px right gutter. -->
+                <ItemsControl ItemsSource="{Binding DisplayedCatalogGames}" Margin="24,0,4,24">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
-                            <WrapPanel HorizontalAlignment="Left" />
+                            <WrapPanel HorizontalAlignment="Center" />
                         </ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
                             <views:GameCardControl Width="{Binding CatalogCardWidth, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                   Height="300" Margin="6,0,1,16" />
+                                                   MinHeight="300" Margin="0,0,8,16" />
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
@@ -400,9 +500,9 @@
         <Grid Grid.RowSpan="2" Panel.ZIndex="20"
               Visibility="{Binding IsSurpriseCaseOpen, Converter={StaticResource BoolToVis}}">
             <Border Background="#D9000000" />
-            <Border Width="930" Height="390" Padding="24"
-                    HorizontalAlignment="Center" VerticalAlignment="Center"
-                    Background="{StaticResource CardBgBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0" CornerRadius="18">
+            <Border MaxWidth="930" Height="390" Padding="24" Margin="24,0"
+                    HorizontalAlignment="Stretch" VerticalAlignment="Center"
+                    Background="{StaticResource CardBgBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="18">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -411,9 +511,9 @@
                     </Grid.RowDefinitions>
                     <Grid Margin="0,0,0,18">
                         <StackPanel>
-                            <TextBlock Text="{DynamicResource SurpriseCaseTitle}" Foreground="{StaticResource PureWhiteBrush}"
-                                       FontSize="21" FontWeight="SemiBold" />
-                            <TextBlock Text="{DynamicResource SurpriseCaseDescription}" Foreground="#AEB7C4"
+                            <TextBlock Text="{DynamicResource SurpriseCaseTitle}" Foreground="{StaticResource TextPrimaryBrush}"
+                                       FontSize="20" FontWeight="Medium" />
+                            <TextBlock Text="{DynamicResource SurpriseCaseDescription}" Foreground="{StaticResource TextSecondaryBrush}"
                                        FontSize="12" Margin="0,5,0,0" />
                         </StackPanel>
                         <Button HorizontalAlignment="Right" VerticalAlignment="Top" Width="32" Height="32"
@@ -422,7 +522,7 @@
                     </Grid>
 
                     <Border x:Name="SurpriseCaseViewport" Grid.Row="1" Height="218"
-                            Background="#171717" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0"
+                            Background="{StaticResource SurfaceDeepBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
                             CornerRadius="12" ClipToBounds="True">
                         <Grid ClipToBounds="True">
                             <Canvas ClipToBounds="True">
@@ -439,7 +539,7 @@
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
                                             <Border Width="184" Height="194" Margin="8,0"
-                                                    Background="#242424" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0"
+                                                    Background="{StaticResource SurfaceLowerBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
                                                     CornerRadius="9" ClipToBounds="True">
                                                 <Grid>
                                                     <Image Source="{Binding CoverUrl, Converter={StaticResource StringToImage}, ConverterParameter=Card}"
@@ -447,16 +547,16 @@
                                                     <Border VerticalAlignment="Bottom" Height="90">
                                                         <Border.Background>
                                                             <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                                                <GradientStop Color="#00101318" Offset="0" />
-                                                                <GradientStop Color="#F2101318" Offset="1" />
+                                                                <GradientStop Color="#00141415" Offset="0" />
+                                                                <GradientStop Color="#F2141415" Offset="1" />
                                                             </LinearGradientBrush>
                                                         </Border.Background>
                                                     </Border>
                                                     <StackPanel VerticalAlignment="Bottom" Margin="12,8,12,13">
                                                         <TextBlock Text="Vellum Drop" Foreground="{DynamicResource AccentBrush}"
-                                                                   FontSize="9" FontWeight="SemiBold" Margin="0,0,0,5" />
+                                                                   FontFamily="Consolas" FontSize="11" Margin="0,0,0,5" />
                                                         <TextBlock Text="{Binding Name}" Foreground="{StaticResource PureWhiteBrush}" FontSize="13"
-                                                                   FontWeight="SemiBold" TextWrapping="Wrap" MaxHeight="38"
+                                                                   FontWeight="Medium" TextWrapping="Wrap" MaxHeight="38"
                                                                    TextTrimming="CharacterEllipsis" />
                                                     </StackPanel>
                                                 </Grid>

@@ -57,8 +57,8 @@ namespace Vellum.App.Views
         private void UpdateLibraryCardWidth()
         {
             const double cardGap = 6;      // 3 px on each side of a card
-            const double minCardWidth = 218;
-            const double maxCardWidth = 250;
+            const double minCardWidth = 250;
+            const double maxCardWidth = 280;
 
             var available = ActualWidth - 72; // page padding + scrollbar
             if (available <= 0)

@@ -1,8 +1,11 @@
 {
   "Enabled": true,
-  "RequireAcPower": true,
-  "GameMode": 3,
-  "ExitMode": 2,
+  "Modes": {
+    "GameAc": 3,
+    "GameBattery": 2,
+    "IdleAc": 2,
+    "IdleBattery": 2
+  },
   "StartDelaySeconds": 3,
   "EndDelaySeconds": 6,
   "PollIntervalMs": 2000,

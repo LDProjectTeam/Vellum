@@ -9,37 +9,37 @@
     <conv:NullToVisibilityConverter x:Key="NullToVis" />
     <conv:StringToImageSourceConverter x:Key="StringToImage" />
 
-    <!-- Color Palette -->
-    <Color x:Key="BgDarkColor">#111111</Color>
-    <Color x:Key="SidebarBgColor">#191919</Color>
-    <Color x:Key="CardBgColor">#202020</Color>
-    <Color x:Key="CardBgHoverColor">#292929</Color>
+    <!-- One graphite ramp, shared with the website: page #141415,
+         sidebar #0f0f10, card #19191b, raised #232325. -->
+    <Color x:Key="BgDarkColor">#141415</Color>
+    <Color x:Key="SidebarBgColor">#0F0F10</Color>
+    <Color x:Key="CardBgColor">#19191B</Color>
+    <Color x:Key="CardBgHoverColor">#202023</Color>
     <!-- Shared low-contrast separator tone; surfaces carry most hierarchy. -->
-    <Color x:Key="BorderColor">#292929</Color>
+    <Color x:Key="BorderColor">#2B2B2E</Color>
     <Color x:Key="AccentColor">#D5D5D5</Color>
-    <Color x:Key="AccentHoverColor">#FFFFFF</Color>
-    <Color x:Key="TextPrimaryColor">#F4F4F4</Color>
-    <Color x:Key="TextSecondaryColor">#A0A0A0</Color>
+    <Color x:Key="AccentHoverColor">#F0F0F0</Color>
+    <Color x:Key="TextPrimaryColor">#EDEDED</Color>
+    <Color x:Key="TextSecondaryColor">#A1A1A6</Color>
     <Color x:Key="TextMutedColor">#85858B</Color>
-    <Color x:Key="SuccessColor">#10B981</Color>
-    <Color x:Key="DangerColor">#EF4444</Color>
+    <Color x:Key="SuccessColor">#4CC38A</Color>
+    <Color x:Key="DangerColor">#E5484D</Color>
 
-    <!-- View-level palette. Values match the literals previously inlined in XAML,
-         so screens look identical while colors become centrally editable. -->
+    <!-- View-level palette. Every surface comes from the same ramp. -->
     <Color x:Key="PureWhiteColor">#FFFFFF</Color>
-    <Color x:Key="SurfaceRaisedColor">#303030</Color>
-    <Color x:Key="SurfaceDeepColor">#151515</Color>
-    <Color x:Key="SurfaceDarkerColor">#181818</Color>
-    <Color x:Key="SurfaceLowerColor">#252525</Color>
-    <Color x:Key="SurfaceSubtleColor">#282828</Color>
-    <Color x:Key="ControlSelectedColor">#414141</Color>
-    <Color x:Key="WarningColor">#F59E0B</Color>
-    <Color x:Key="SlateTextColor">#94A3B8</Color>
-    <Color x:Key="SlateMutedColor">#64748B</Color>
-    <Color x:Key="SlateDimColor">#525866</Color>
-    <Color x:Key="TextSoftColor">#9AA5B4</Color>
-    <Color x:Key="TextDimColor">#D0D0D0</Color>
-    <Color x:Key="TextLightColor">#C2CAD5</Color>
+    <Color x:Key="SurfaceRaisedColor">#232325</Color>
+    <Color x:Key="SurfaceDeepColor">#131314</Color>
+    <Color x:Key="SurfaceDarkerColor">#101011</Color>
+    <Color x:Key="SurfaceLowerColor">#1E1E20</Color>
+    <Color x:Key="SurfaceSubtleColor">#262628</Color>
+    <Color x:Key="ControlSelectedColor">#2E2E31</Color>
+    <Color x:Key="WarningColor">#D9A441</Color>
+    <Color x:Key="SlateTextColor">#A1A1A6</Color>
+    <Color x:Key="SlateMutedColor">#85858B</Color>
+    <Color x:Key="SlateDimColor">#6F6F75</Color>
+    <Color x:Key="TextSoftColor">#9C9CA2</Color>
+    <Color x:Key="TextDimColor">#C9C9CE</Color>
+    <Color x:Key="TextLightColor">#B8B8BE</Color>
 
     <SolidColorBrush x:Key="BgDarkBrush" Color="{StaticResource BgDarkColor}" />
     <SolidColorBrush x:Key="SidebarBgBrush" Color="{StaticResource SidebarBgColor}" />
@@ -82,7 +82,7 @@
 
     <!-- Dark context menus -->
     <Style TargetType="ContextMenu">
-        <Setter Property="Background" Value="#1D1D1D" />
+        <Setter Property="Background" Value="{StaticResource CardBgBrush}" />
         <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
         <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
         <Setter Property="BorderThickness" Value="1" />
@@ -118,7 +118,7 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsHighlighted" Value="True">
-                            <Setter TargetName="MenuItemBackground" Property="Background" Value="#333333" />
+                            <Setter TargetName="MenuItemBackground" Property="Background" Value="{StaticResource SurfaceSubtleBrush}" />
                             <Setter Property="Foreground" Value="{DynamicResource AccentHoverBrush}" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
@@ -259,10 +259,10 @@
     <Style x:Key="PrimaryButtonStyle" TargetType="Button">
         <Setter Property="FocusVisualStyle" Value="{StaticResource VellumFocusVisualStyle}" />
         <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
-        <Setter Property="Foreground" Value="#151515" />
-        <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="FontSize" Value="14" />
-        <Setter Property="Padding" Value="18,10" />
+        <Setter Property="Foreground" Value="#171717" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Padding" Value="16,8" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Template">
@@ -297,9 +297,9 @@
     <!-- Play Button Style -->
     <Style x:Key="PlayButtonStyle" TargetType="Button">
         <Setter Property="FocusVisualStyle" Value="{StaticResource VellumFocusVisualStyle}" />
-        <Setter Property="Background" Value="#FFFFFF" />
-        <Setter Property="Foreground" Value="#111111" />
-        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+        <Setter Property="Foreground" Value="#171717" />
+        <Setter Property="FontWeight" Value="Medium" />
         <Setter Property="FontSize" Value="14" />
         <Setter Property="Padding" Value="20,0" />
         <Setter Property="BorderThickness" Value="0" />
@@ -319,10 +319,10 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="border" Property="Background" Value="#E5E7EB" />
+                            <Setter TargetName="border" Property="Background" Value="{DynamicResource AccentHoverBrush}" />
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
-                            <Setter TargetName="border" Property="Background" Value="#D1D5DB" />
+                            <Setter TargetName="border" Property="Background" Value="#BEBEBE" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="border" Property="Opacity" Value="0.4" />
@@ -336,12 +336,12 @@
     <!-- Secondary Outline Button Style -->
     <Style x:Key="SecondaryButtonStyle" TargetType="Button">
         <Setter Property="FocusVisualStyle" Value="{StaticResource VellumFocusVisualStyle}" />
-        <Setter Property="Background" Value="#252525" />
+        <Setter Property="Background" Value="{StaticResource SurfaceLowerBrush}" />
         <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
         <Setter Property="FontWeight" Value="Medium" />
         <Setter Property="FontSize" Value="13" />
         <Setter Property="Padding" Value="12,8" />
-        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="BorderThickness" Value="1" />
         <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Template">
@@ -351,17 +351,17 @@
                             Background="{TemplateBinding Background}"
                             BorderBrush="{TemplateBinding BorderBrush}"
                             BorderThickness="{TemplateBinding BorderThickness}"
-                            CornerRadius="6"
+                            CornerRadius="8"
                             Padding="{TemplateBinding Padding}">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="border" Property="Background" Value="#333333" />
-                            <Setter TargetName="border" Property="BorderBrush" Value="{StaticResource BorderBrush}" />
+                            <Setter TargetName="border" Property="Background" Value="{StaticResource SurfaceSubtleBrush}" />
+                            <Setter TargetName="border" Property="BorderBrush" Value="#3A3A3E" />
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
-                            <Setter TargetName="border" Property="Background" Value="#1B1B1B" />
+                            <Setter TargetName="border" Property="Background" Value="{StaticResource CardBgBrush}" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="border" Property="Opacity" Value="0.4" />
@@ -375,13 +375,13 @@
     <!-- Danger Button Style -->
     <Style x:Key="DangerButtonStyle" TargetType="Button">
         <Setter Property="FocusVisualStyle" Value="{StaticResource VellumFocusVisualStyle}" />
-        <Setter Property="Background" Value="#3B181E" />
-        <Setter Property="Foreground" Value="#F87171" />
+        <Setter Property="Background" Value="#2A1618" />
+        <Setter Property="Foreground" Value="#F08A8C" />
         <Setter Property="FontWeight" Value="Medium" />
         <Setter Property="FontSize" Value="13" />
         <Setter Property="Padding" Value="12,8" />
         <Setter Property="BorderThickness" Value="0" />
-        <Setter Property="BorderBrush" Value="#7F1D1D" />
+        <Setter Property="BorderBrush" Value="#5A2528" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Template">
             <Setter.Value>
@@ -390,7 +390,7 @@
                             Background="{TemplateBinding Background}"
                             BorderBrush="{TemplateBinding BorderBrush}"
                             BorderThickness="{TemplateBinding BorderThickness}"
-                            CornerRadius="6"
+                            CornerRadius="8"
                             Padding="{TemplateBinding Padding}">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
@@ -413,32 +413,32 @@
         <Setter Property="FocusVisualStyle" Value="{StaticResource VellumFocusVisualStyle}" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
-        <Setter Property="FontSize" Value="15" />
-        <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="Padding" Value="16,12" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="Padding" Value="16,7" />
         <Setter Property="HorizontalContentAlignment" Value="Left" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="1" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Border x:Name="border"
                             Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
                             CornerRadius="8"
-                            Padding="{TemplateBinding Padding}"
-                            RenderTransformOrigin="0.5,0.5">
-                        <Border.RenderTransform>
-                            <ScaleTransform />
-                        </Border.RenderTransform>
+                            Padding="{TemplateBinding Padding}">
                         <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                           VerticalAlignment="Center" />
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="border" Property="Background" Value="#303030" />
+                            <Setter TargetName="border" Property="Background" Value="{StaticResource SurfaceLowerBrush}" />
                             <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
-                            <Setter TargetName="border" Property="Background" Value="#252525" />
+                            <Setter TargetName="border" Property="Background" Value="{StaticResource CardBgBrush}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -449,12 +449,12 @@
     <!-- Modern Search / Input TextBox -->
     <Style x:Key="ModernTextBox" TargetType="TextBox">
         <Setter Property="FocusVisualStyle" Value="{StaticResource VellumFocusVisualStyle}" />
-        <Setter Property="Background" Value="#242424" />
+        <Setter Property="Background" Value="{StaticResource SurfaceLowerBrush}" />
         <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
         <Setter Property="BorderBrush" Value="Transparent" />
-        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="BorderThickness" Value="1" />
         <Setter Property="Padding" Value="14,0,14,0" />
-        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontSize" Value="12.5" />
         <Setter Property="Height" Value="40" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="CaretBrush" Value="{DynamicResource AccentBrush}" />
@@ -474,11 +474,10 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="border" Property="BorderBrush" Value="Transparent" />
+                            <Setter TargetName="border" Property="BorderBrush" Value="{StaticResource BorderBrush}" />
                         </Trigger>
                         <Trigger Property="IsFocused" Value="True">
                             <Setter TargetName="border" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
-                            <Setter TargetName="border" Property="BorderThickness" Value="1" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -507,11 +506,11 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="ItemBorder" Property="Background" Value="#333333" />
+                            <Setter TargetName="ItemBorder" Property="Background" Value="{StaticResource SurfaceSubtleBrush}" />
                             <Setter Property="Foreground" Value="White" />
                         </Trigger>
                         <Trigger Property="IsSelected" Value="True">
-                            <Setter TargetName="ItemBorder" Property="Background" Value="#2D2D2D" />
+                            <Setter TargetName="ItemBorder" Property="Background" Value="{StaticResource SurfaceRaisedBrush}" />
                             <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
@@ -543,7 +542,7 @@
                 <Setter TargetName="Arrow" Property="Fill" Value="{StaticResource TextPrimaryBrush}" />
             </Trigger>
             <Trigger Property="IsChecked" Value="True">
-                <Setter TargetName="Border" Property="Background" Value="#303030" />
+                <Setter TargetName="Border" Property="Background" Value="{StaticResource SurfaceRaisedBrush}" />
                 <Setter TargetName="Arrow" Property="Fill" Value="{DynamicResource AccentBrush}" />
             </Trigger>
         </ControlTemplate.Triggers>
@@ -554,10 +553,10 @@
         <Setter Property="FocusVisualStyle" Value="{StaticResource VellumFocusVisualStyle}" />
         <Setter Property="SnapsToDevicePixels" Value="True" />
         <Setter Property="OverridesDefaultStyle" Value="True" />
-        <Setter Property="Background" Value="#242424" />
+        <Setter Property="Background" Value="{StaticResource SurfaceLowerBrush}" />
         <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
-        <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
-        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="1" />
         <Setter Property="Height" Value="40" />
         <Setter Property="FontSize" Value="13" />
         <Setter Property="Cursor" Value="Hand" />
@@ -601,7 +600,7 @@
                                   MinWidth="{TemplateBinding ActualWidth}"
                                   MaxHeight="260">
                                 <Border x:Name="DropDownBorder"
-                                        Background="#202020"
+                                        Background="{StaticResource CardBgBrush}"
                                         BorderThickness="1"
                                         BorderBrush="{StaticResource BorderBrush}"
                                         CornerRadius="8"
@@ -622,9 +621,8 @@
                             <Setter TargetName="ToggleButton" Property="Background" Value="{StaticResource CardBgHoverBrush}" />
                         </Trigger>
                         <Trigger Property="IsFocused" Value="True">
-                            <Setter TargetName="ToggleButton" Property="Background" Value="#303030" />
+                            <Setter TargetName="ToggleButton" Property="Background" Value="{StaticResource SurfaceRaisedBrush}" />
                             <Setter TargetName="ToggleButton" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
-                            <Setter TargetName="ToggleButton" Property="BorderThickness" Value="1" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -644,14 +642,14 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Thumb">
                     <Border x:Name="rect"
-                            Background="#454545"
+                            Background="#3E3E42"
                             Width="8"
                             HorizontalAlignment="Center"
                             VerticalAlignment="Stretch"
                             CornerRadius="4" />
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="rect" Property="Background" Value="#686868" />
+                            <Setter TargetName="rect" Property="Background" Value="#5A5A5E" />
                         </Trigger>
                         <Trigger Property="IsDragging" Value="True">
                             <Setter TargetName="rect" Property="Background" Value="{DynamicResource AccentBrush}" />
@@ -670,14 +668,14 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Thumb">
                     <Border x:Name="rect"
-                            Background="#454545"
+                            Background="#3E3E42"
                             Height="4"
                             HorizontalAlignment="Stretch"
                             VerticalAlignment="Center"
                             CornerRadius="2" />
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="rect" Property="Background" Value="#686868" />
+                            <Setter TargetName="rect" Property="Background" Value="#5A5A5E" />
                         </Trigger>
                         <Trigger Property="IsDragging" Value="True">
                             <Setter TargetName="rect" Property="Background" Value="{DynamicResource AccentBrush}" />
@@ -771,7 +769,7 @@
     <!-- Modern Progress Bar -->
     <Style x:Key="ModernProgressBar" TargetType="ProgressBar">
         <Setter Property="Height" Value="6" />
-        <Setter Property="Background" Value="#242424" />
+        <Setter Property="Background" Value="{StaticResource SurfaceRaisedBrush}" />
         <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="Template">

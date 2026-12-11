@@ -202,4 +202,19 @@ public class PathHelperTests
                 Directory.Delete(outside, recursive: true);
         }
     }
+
+    [Fact]
+    public void GetLibraryRoot_And_GetLibraryTempRoot_NormalizeDriveRoots()
+    {
+        Assert.Equal(@"D:\Library", PathHelper.GetLibraryRoot(@"D:\"));
+        Assert.Equal(@"D:\Library\temp", PathHelper.GetLibraryTempRoot(@"D:\Library"));
+        Assert.Equal(@"D:\Games\Vellum\temp", PathHelper.GetLibraryTempRoot(@"D:\Games\Vellum"));
+    }
+
+    [Fact]
+    public void FormatBytes_UsesLocalizerUnits_WithDefaultFallback()
+    {
+        var formatted = PathHelper.FormatBytes(1024 * 1024);
+        Assert.Contains("1", formatted);
+    }
 }

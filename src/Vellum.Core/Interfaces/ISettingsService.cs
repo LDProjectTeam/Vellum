@@ -1,3 +1,4 @@
+using System;
 using System.Threading.Tasks;
 using Vellum.Core.Models;
 
@@ -11,6 +12,8 @@ namespace Vellum.Core.Interfaces
         AppSettings Settings { get; }
         /// <summary>True если это первый запуск (настройки не были заданы).</summary>
         bool IsFirstRun { get; }
+        /// <summary>Raised after settings are successfully persisted.</summary>
+        event EventHandler? SettingsSaved;
         void Load();
         Task LoadAsync();
         void Save();

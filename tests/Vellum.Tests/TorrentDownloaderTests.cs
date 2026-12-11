@@ -805,6 +805,24 @@ namespace Vellum.Tests
             }
         }
 
+        [Fact]
+        public async Task RqbitDownloader_BuildRateLimitsJson_And_ApplyRateLimits_WhenIdle()
+        {
+            var json = RqbitDownloader.BuildRateLimitsJson(10 * 1024 * 1024, 0);
+            Assert.Contains("\"download_bps\":10485760", json);
+            Assert.Contains("\"upload_bps\":null", json);
+
+            var settings = new SettingsService(NullLogger<SettingsService>.Instance);
+            settings.Settings.MaxDownloadSpeedBps = 5 * 1024 * 1024;
+            using var downloader = new RqbitDownloader(
+                NullLogger<RqbitDownloader>.Instance,
+                new HttpClient(),
+                settings);
+
+            await downloader.ApplyRateLimitsAsync();
+            Assert.True(downloader.StopIdleSidecar());
+        }
+
         private static string? FindRqbitExe()
         {
             var candidates = new[]

@@ -332,6 +332,7 @@ namespace Vellum.App.ViewModels
             OnPropertyChanged(nameof(Version));
             OnPropertyChanged(nameof(VersionTypeDisplay));
             OnPropertyChanged(nameof(CategoriesDisplay));
+            OnPropertyChanged(nameof(HeroMetaDisplay));
             OnPropertyChanged(nameof(SizeDisplay));
             OnPropertyChanged(nameof(DownloadSizeDisplay));
             OnPropertyChanged(nameof(TotalDownloadSizeDisplay));
@@ -399,7 +400,7 @@ namespace Vellum.App.ViewModels
                     }
                 }
 
-                return string.Join(", ", parts);
+                return string.Join(" · ", parts);
             }
         }
         public int PopularityScore => ReleaseCandidate?.Seeders ?? 0;
@@ -925,6 +926,40 @@ namespace Vellum.App.ViewModels
             ? LocalizationManager.GetString("StatusRunning")
             : LocalizationManager.GetString("CardPlay");
 
+        /// <summary>The hero shows one action, not an "install / play" pair.</summary>
+        public string PrimaryActionText => IsInstalled
+            ? PlayButtonText
+            : LocalizationManager.GetString("CardInstall");
+
+        /// <summary>An uninstalled game is the default; only meaningful states get a badge.</summary>
+        public bool ShowStatusBadge => State != InstallState.NotInstalled;
+
+        /// <summary>Short source / edition / year line for the featured game.</summary>
+        public string HeroMetaDisplay
+        {
+            get
+            {
+                var parts = new List<string>();
+                if (ReleaseCandidate is { } candidate)
+                {
+                    if (!string.IsNullOrWhiteSpace(candidate.SourceName))
+                        parts.Add(candidate.SourceName);
+                    if (candidate.VersionType is GameVersionType.Portable
+                        or GameVersionType.Repack
+                        or GameVersionType.Installer
+                        or GameVersionType.Archive)
+                        parts.Add(VersionTypeDisplay);
+                }
+
+                if (GameReleaseDateSortKey != DateTime.MinValue)
+                    parts.Add(GameReleaseDateSortKey.Year.ToString());
+                else if (ReleaseCandidate?.PublishDate is DateTime published)
+                    parts.Add(published.Year.ToString());
+
+                return parts.Count > 0 ? string.Join(" · ", parts) : CategoriesDisplay;
+            }
+        }
+
         public string StatusText => State switch
         {
             InstallState.NotInstalled => LocalizationManager.GetString("StatusNotInstalled"),
@@ -1223,12 +1258,15 @@ namespace Vellum.App.ViewModels
             _gameReleaseDateSortKey = resolved;
             OnPropertyChanged(nameof(GameReleaseDateSortKey));
             OnPropertyChanged(nameof(HasGameReleaseDate));
+            OnPropertyChanged(nameof(HeroMetaDisplay));
         }
 
         public void NotifyLocalizationChanged()
         {
             OnPropertyChanged(nameof(StatusText));
             OnPropertyChanged(nameof(PlayButtonText));
+            OnPropertyChanged(nameof(PrimaryActionText));
+            OnPropertyChanged(nameof(HeroMetaDisplay));
             OnPropertyChanged(nameof(DownloadVisualState));
             OnPropertyChanged(nameof(DownloadStatusText));
             OnPropertyChanged(nameof(DownloadStageSubtitle));
@@ -1246,6 +1284,7 @@ namespace Vellum.App.ViewModels
             OnPropertyChanged(nameof(IsRunning));
             OnPropertyChanged(nameof(StatusText));
             OnPropertyChanged(nameof(PlayButtonText));
+            OnPropertyChanged(nameof(PrimaryActionText));
         }
 
         public void UpdateInstallation(GameInstallation? installation)
@@ -1263,6 +1302,8 @@ namespace Vellum.App.ViewModels
             OnPropertyChanged(nameof(State));
             OnPropertyChanged(nameof(StatusText));
             OnPropertyChanged(nameof(PlayButtonText));
+            OnPropertyChanged(nameof(PrimaryActionText));
+            OnPropertyChanged(nameof(ShowStatusBadge));
             OnPropertyChanged(nameof(DownloadVisualState));
             OnPropertyChanged(nameof(DownloadStatusText));
             OnPropertyChanged(nameof(DownloadStageSubtitle));

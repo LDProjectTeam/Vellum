@@ -16,17 +16,18 @@
             <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
             <Setter Property="BorderBrush" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Padding" Value="11,6" />
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Padding" Value="12,0" />
             <Setter Property="Margin" Value="0,0,4,0" />
             <Setter Property="FontSize" Value="12" />
-            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontWeight" Value="Medium" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
                         <Border x:Name="ChipBorder"
                                 Background="{TemplateBinding Background}"
-                                CornerRadius="7"
+                                CornerRadius="8"
                                 Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
@@ -84,7 +85,7 @@
         </Grid.RowDefinitions>
 
         <!-- Page header: title plus a compact, live summary of the library. -->
-        <Grid Grid.Row="0" Margin="0,0,0,18">
+        <Grid Grid.Row="0" Margin="0,0,0,20">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
@@ -93,68 +94,60 @@
             <StackPanel Grid.Column="0" VerticalAlignment="Center">
                 <TextBlock Text="{DynamicResource LibraryTitle}"
                            Foreground="{StaticResource TextPrimaryBrush}"
-                           FontSize="26" FontWeight="SemiBold" />
+                           FontSize="28" FontWeight="Medium" />
                 <TextBlock Text="{DynamicResource LibrarySubtitle}"
                            Foreground="{StaticResource TextSecondaryBrush}"
                            FontSize="12.5" Margin="0,4,0,0" />
             </StackPanel>
 
-            <WrapPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center"
-                       HorizontalAlignment="Right" Margin="16,0,0,0">
-                <!-- Installed games -->
-                <Border Background="{StaticResource CardBgBrush}"
-                        CornerRadius="8" Padding="11,6" Margin="0,0,6,0">
-                    <StackPanel Orientation="Horizontal">
-                        <Ellipse Width="7" Height="7" VerticalAlignment="Center" Margin="0,0,7,0"
-                                 Fill="{StaticResource SlateTextBrush}" />
-                        <TextBlock Text="{DynamicResource LibraryStatGames}"
-                                   Foreground="{StaticResource TextSecondaryBrush}"
-                                   FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0" />
-                        <TextBlock Text="{Binding LibraryTotalCount}"
-                                   Foreground="{StaticResource TextPrimaryBrush}"
-                                   FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
-                    </StackPanel>
-                </Border>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center"
+                        HorizontalAlignment="Right" Margin="16,0,0,0">
+                <!-- Summary stays as quiet text, like the counts on the website. -->
+                <TextBlock Text="{DynamicResource LibraryStatGames}"
+                           Foreground="{StaticResource TextMutedBrush}"
+                           FontSize="12" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding LibraryTotalCount}"
+                           Foreground="{StaticResource TextPrimaryBrush}"
+                           FontFamily="Consolas"
+                           FontSize="12" Margin="7,0,0,0" VerticalAlignment="Center" />
 
-                <!-- Total measured size on disk -->
-                <Border Background="{StaticResource CardBgBrush}"
-                        CornerRadius="8" Padding="11,6" Margin="0,0,6,0"
-                        Visibility="{Binding HasLibrarySize, Converter={StaticResource BoolToVis}}">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="{DynamicResource LibraryStatSize}"
-                                   Foreground="{StaticResource TextSecondaryBrush}"
-                                   FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0" />
-                        <TextBlock Text="{Binding LibrarySizeText}"
-                                   Foreground="{StaticResource TextPrimaryBrush}"
-                                   FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
-                    </StackPanel>
-                </Border>
+                <Border Width="1" Height="12" Margin="12,0"
+                        Background="{StaticResource BorderBrush}"
+                        Visibility="{Binding HasLibrarySize, Converter={StaticResource BoolToVis}}" />
 
-                <!-- Pending updates -->
-                <Border Background="{StaticResource CardBgBrush}"
-                        CornerRadius="8" Padding="11,6"
-                        Visibility="{Binding HasLibraryUpdates, Converter={StaticResource BoolToVis}}">
-                    <StackPanel Orientation="Horizontal">
-                        <Ellipse Width="7" Height="7" VerticalAlignment="Center" Margin="0,0,7,0"
-                                 Fill="{StaticResource WarningBrush}" />
-                        <TextBlock Text="{DynamicResource LibraryStatUpdates}"
-                                   Foreground="{StaticResource TextSecondaryBrush}"
-                                   FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0" />
-                        <TextBlock Text="{Binding LibraryUpdateCount}"
-                                   Foreground="{StaticResource WarningBrush}"
-                                   FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
-                    </StackPanel>
-                </Border>
-            </WrapPanel>
+                <TextBlock Text="{DynamicResource LibraryStatSize}"
+                           Foreground="{StaticResource TextMutedBrush}"
+                           FontSize="12" VerticalAlignment="Center"
+                           Visibility="{Binding HasLibrarySize, Converter={StaticResource BoolToVis}}" />
+                <TextBlock Text="{Binding LibrarySizeText}"
+                           Foreground="{StaticResource TextPrimaryBrush}"
+                           FontFamily="Consolas"
+                           FontSize="12" Margin="7,0,0,0" VerticalAlignment="Center"
+                           Visibility="{Binding HasLibrarySize, Converter={StaticResource BoolToVis}}" />
+
+                <Border Width="1" Height="12" Margin="12,0"
+                        Background="{StaticResource BorderBrush}"
+                        Visibility="{Binding HasLibraryUpdates, Converter={StaticResource BoolToVis}}" />
+
+                <TextBlock Text="{DynamicResource LibraryStatUpdates}"
+                           Foreground="{StaticResource TextMutedBrush}"
+                           FontSize="12" VerticalAlignment="Center"
+                           Visibility="{Binding HasLibraryUpdates, Converter={StaticResource BoolToVis}}" />
+                <TextBlock Text="{Binding LibraryUpdateCount}"
+                           Foreground="{StaticResource WarningBrush}"
+                           FontFamily="Consolas"
+                           FontSize="12" Margin="7,0,0,0" VerticalAlignment="Center"
+                           Visibility="{Binding HasLibraryUpdates, Converter={StaticResource BoolToVis}}" />
+            </StackPanel>
         </Grid>
 
         <!-- Search, filters, sorting and shortcut import. -->
         <Border Grid.Row="1"
                 Background="{StaticResource CardBgBrush}"
                 BorderBrush="{StaticResource BorderBrush}"
-                BorderThickness="0"
+                BorderThickness="1"
                 CornerRadius="12"
-                Padding="14,12"
+                Padding="16,12"
                 Margin="0,0,0,16">
             <Grid>
                 <Grid.RowDefinitions>
@@ -172,7 +165,7 @@
                     <!-- Library-scoped search -->
                     <Grid Grid.Column="0" HorizontalAlignment="Stretch">
                         <TextBox x:Name="LibViewSearchBox"
-                                 Height="38"
+                                 Height="40"
                                  BorderThickness="0"
                                  Style="{StaticResource ModernTextBox}"
                                  Text="{Binding LibrarySearchQuery, UpdateSourceTrigger=PropertyChanged}"
@@ -182,7 +175,7 @@
                         <Viewbox Width="14" Height="14" Margin="13,0,0,0" VerticalAlignment="Center"
                                  HorizontalAlignment="Left" IsHitTestVisible="False">
                             <Path Data="M8,1 A7,7 0 1 0 8,15 A7,7 0 1 0 8,1 M13,13 L19,19" Fill="Transparent"
-                                  Stroke="{StaticResource TextSecondaryBrush}" StrokeThickness="1.8" />
+                                  Stroke="{StaticResource TextSecondaryBrush}" StrokeThickness="1.5" />
                         </Viewbox>
                         <TextBlock Text="{DynamicResource LibrarySearchPlaceholder}"
                                    FontSize="12.5" Margin="38,0,0,0" VerticalAlignment="Center"
@@ -219,8 +212,8 @@
                                 Margin="16,0,0,0">
                         <TextBlock Text="{DynamicResource LibrarySortLabel}"
                                    Foreground="{StaticResource TextSecondaryBrush}"
-                                   FontSize="12" VerticalAlignment="Center" Margin="0,0,9,0" />
-                        <ComboBox Width="215" Height="38" SelectedValuePath="Tag"
+                                   FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0" />
+                        <ComboBox Width="215" Height="40" SelectedValuePath="Tag"
                                   SelectedValue="{Binding LibrarySortBy}"
                                   Style="{StaticResource ModernComboBox}">
                             <ComboBoxItem Tag="Name" Content="{DynamicResource SettingsSortName}" />
@@ -237,11 +230,11 @@
                             Content="{DynamicResource LibraryAddShortcut}"
                             ToolTip="{DynamicResource LibraryShortcutDropHint}"
                             Style="{StaticResource SecondaryButtonStyle}"
-                            Height="38" Padding="14,0" Margin="12,0,0,0"
+                            Height="40" Padding="14,0" Margin="12,0,0,0"
                             Command="{Binding ImportShortcutCommand}" />
                 </Grid>
 
-                <Grid Grid.Row="1" Margin="0,10,0,0">
+                <Grid Grid.Row="1" Margin="0,12,0,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
@@ -356,7 +349,7 @@
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
                             <views:GameCardControl Width="{Binding LibraryCardWidth, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                   MinHeight="214" ArtworkHeight="105" Margin="3,0,3,12" />
+                                                   MinHeight="240" ArtworkHeight="128" Margin="3,0,3,12" />
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>

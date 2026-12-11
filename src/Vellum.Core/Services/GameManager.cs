@@ -1769,6 +1769,12 @@ namespace Vellum.Core.Services
             }
         }
 
+        public Task NotifyRateLimitsChangedAsync(CancellationToken ct = default)
+            => _downloadManager.ApplyRateLimitsAsync(ct);
+
+        public bool TryStopIdleTorrentEngine()
+            => _downloadManager.TryStopIdleTorrentEngine();
+
         public void MoveDownloadInQueue(string gameId, int delta)
         {
             if (_gameUpdates != null && _gameUpdates.GetStatus(gameId).HasUpdate)

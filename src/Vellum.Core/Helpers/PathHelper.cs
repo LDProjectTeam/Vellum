@@ -159,6 +159,15 @@ namespace Vellum.Core.Helpers
             return fullPath;
         }
 
+        /// <summary>Temporary download directory root on the same drive as the selected game library.</summary>
+        public static string GetLibraryTempRoot(string libraryPath)
+        {
+            if (string.IsNullOrWhiteSpace(libraryPath))
+                throw new ArgumentException("A library path is required.", nameof(libraryPath));
+
+            return Path.Combine(Path.GetFullPath(libraryPath), "temp");
+        }
+
         /// <summary>Temporary download directory on the same drive as the selected game library.</summary>
         public static string GetStagingPath(string libraryPath, string gameId)
         {
@@ -169,7 +178,7 @@ namespace Vellum.Core.Helpers
             if (string.IsNullOrWhiteSpace(safeGameId))
                 throw new ArgumentException("A valid game ID is required.", nameof(gameId));
 
-            return Path.Combine(Path.GetFullPath(libraryPath), "temp", safeGameId);
+            return Path.Combine(GetLibraryTempRoot(libraryPath), safeGameId);
         }
 
         /// <summary>
@@ -482,7 +491,14 @@ namespace Vellum.Core.Helpers
         /// <summary>Format file size in human-readable form.</summary>
         public static string FormatBytes(long bytes)
         {
-            string[] sizes = { "B", "KB", "MB", "GB", "TB" };
+            string[] sizes =
+            {
+                Localizer.T("BytesUnitB", "B"),
+                Localizer.T("BytesUnitKB", "KB"),
+                Localizer.T("BytesUnitMB", "MB"),
+                Localizer.T("BytesUnitGB", "GB"),
+                Localizer.T("BytesUnitTB", "TB")
+            };
             double len = bytes;
             int order = 0;
             while (len >= 1024 && order < sizes.Length - 1)

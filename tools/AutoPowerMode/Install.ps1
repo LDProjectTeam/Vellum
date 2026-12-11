@@ -32,9 +32,15 @@ if (-not (Test-Admin)) {
 
 $source = Join-Path $PSScriptRoot 'publish'
 if (-not (Test-Path (Join-Path $source 'AutoPowerMode.exe'))) {
-    Write-Host 'Сборка не найдена, собираю...' -ForegroundColor Yellow
-    & (Join-Path $PSScriptRoot 'Build.ps1')
-    if ($LASTEXITCODE -ne 0) { throw 'Сборка не удалась.' }
+    if (Test-Path (Join-Path $PSScriptRoot 'AutoPowerMode.exe')) {
+        # Запуск из готовой папки: устанавливаем/регистрируем именно её.
+        $source = $PSScriptRoot
+    }
+    else {
+        Write-Host 'Сборка не найдена, собираю...' -ForegroundColor Yellow
+        & (Join-Path $PSScriptRoot 'Build.ps1')
+        if ($LASTEXITCODE -ne 0) { throw 'Сборка не удалась.' }
+    }
 }
 
 Write-Host "Установка в $InstallDir" -ForegroundColor Cyan
@@ -48,6 +54,11 @@ $ErrorActionPreference = $previousEap
 Get-Process AutoPowerMode -ErrorAction SilentlyContinue | Stop-Process -Force
 Start-Sleep -Milliseconds 500
 
+# Убираем возможные старые способы автозапуска, чтобы не было дублей.
+Remove-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'AutoPowerMode' -ErrorAction SilentlyContinue
+Remove-ItemProperty -Path 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'AutoPowerMode' -ErrorAction SilentlyContinue
+Remove-Item (Join-Path ([Environment]::GetFolderPath('Startup')) 'AutoPowerMode.lnk') -Force -ErrorAction SilentlyContinue
+
 New-Item -ItemType Directory -Path $InstallDir -Force | Out-Null
 
 # Конфиг пользователя не затираем.
@@ -57,7 +68,18 @@ if ($keepConfig) {
     Copy-Item $configTarget (Join-Path $env:TEMP 'AutoPowerMode.config.keep.json') -Force
 }
 
-Copy-Item (Join-Path $source '*') $InstallDir -Recurse -Force
+$sourceFull = (Resolve-Path -LiteralPath $source).Path
+$installFull = (Resolve-Path -LiteralPath $InstallDir).Path
+if ($sourceFull -eq $installFull) {
+    Write-Host "Файлы уже находятся в $InstallDir, копирование не требуется." -ForegroundColor DarkGray
+}
+else {
+    # logs не копируем: журнал всегда пишется в %LOCALAPPDATA%.
+    Get-ChildItem $source -Force |
+        Where-Object { $_.Name -ne 'logs' } |
+        Copy-Item -Destination $InstallDir -Recurse -Force
+}
+
 if ($keepConfig) {
     Copy-Item (Join-Path $env:TEMP 'AutoPowerMode.config.keep.json') $configTarget -Force
     Remove-Item (Join-Path $env:TEMP 'AutoPowerMode.config.keep.json') -Force

@@ -32,15 +32,15 @@ namespace Vellum.App.Converters
             {
                 return state switch
                 {
-                    InstallState.Installed => new SolidColorBrush((Color)ColorConverter.ConvertFromString("#10B981")),      // Green
-                    InstallState.Downloading => new SolidColorBrush((Color)ColorConverter.ConvertFromString("#3B82F6")),    // Blue
-                    InstallState.Installing => new SolidColorBrush((Color)ColorConverter.ConvertFromString("#8B5CF6")),     // Purple
-                    InstallState.Verifying => new SolidColorBrush((Color)ColorConverter.ConvertFromString("#EC4899")),      // Pink
-                    InstallState.UpdateAvailable => new SolidColorBrush((Color)ColorConverter.ConvertFromString("#F59E0B")),// Amber
-                    InstallState.Updating => new SolidColorBrush((Color)ColorConverter.ConvertFromString("#F59E0B")),       // Amber
-                    InstallState.Paused => new SolidColorBrush((Color)ColorConverter.ConvertFromString("#6B7280")),         // Gray
-                    InstallState.Error => new SolidColorBrush((Color)ColorConverter.ConvertFromString("#EF4444")),          // Red
-                    _ => new SolidColorBrush((Color)ColorConverter.ConvertFromString("#9CA3AF"))                            // Muted
+                    InstallState.Installed => new SolidColorBrush((Color)ColorConverter.ConvertFromString("#4CC38A")),      // Green
+                    InstallState.Downloading => new SolidColorBrush((Color)ColorConverter.ConvertFromString("#7EA6C9")),    // Blue
+                    InstallState.Installing => new SolidColorBrush((Color)ColorConverter.ConvertFromString("#D9A441")),     // Amber
+                    InstallState.Verifying => new SolidColorBrush((Color)ColorConverter.ConvertFromString("#A1A1A6")),      // Neutral
+                    InstallState.UpdateAvailable => new SolidColorBrush((Color)ColorConverter.ConvertFromString("#D9A441")),// Amber
+                    InstallState.Updating => new SolidColorBrush((Color)ColorConverter.ConvertFromString("#D9A441")),       // Amber
+                    InstallState.Paused => new SolidColorBrush((Color)ColorConverter.ConvertFromString("#85858B")),         // Gray
+                    InstallState.Error => new SolidColorBrush((Color)ColorConverter.ConvertFromString("#E5484D")),          // Red
+                    _ => new SolidColorBrush((Color)ColorConverter.ConvertFromString("#85858B"))                            // Muted
                 };
             }
             return new SolidColorBrush(Colors.Gray);

@@ -79,7 +79,7 @@ namespace Vellum.App.ViewModels
         private int _featuredGameIndex;
 
         public SettingsViewModel SettingsVM { get; }
-        public string ProfileInitials { get; } = CreateRandomProfileInitials();
+
         public string TimeGreeting
         {
             get
@@ -121,12 +121,15 @@ namespace Vellum.App.ViewModels
             _gameUpdates = gameUpdates;
             _launcherUpdates = launcherUpdates;
 
-            SettingsVM = new SettingsViewModel(_settingsService, _catalog, _gameUpdates, _launcherUpdates);
+            SettingsVM = new SettingsViewModel(_settingsService, _catalog, _gameUpdates, _launcherUpdates, _gameManager);
             SettingsVM.SettingsChanged += (_, _) =>
             {
                 ConfigureUpdateCheckTimer();
                 _gameManager.NotifyMaxConcurrentDownloadsChanged();
+                OnPropertyChanged(nameof(MaxConcurrentDownloads));
+                _ = _gameManager.NotifyRateLimitsChangedAsync();
             };
+            SettingsVM.CatalogSourcesChanged += () => LoadGamesAsync(refreshCatalog: false);
             LocalizationManager.LanguageChanged += (_, _) =>
             {
                 OnPropertyChanged(nameof(SectionTitle));
@@ -350,8 +353,7 @@ namespace Vellum.App.ViewModels
 
                     if (value == "Settings")
                     {
-                        SettingsVM.RefreshStorageInfo();
-                        SettingsVM.RefreshCacheSize();
+                        SettingsVM.SyncExternalSettings();
                     }
                     else if (value == "Downloads")
                     {
@@ -1031,13 +1033,6 @@ namespace Vellum.App.ViewModels
             SurpriseRollItems.Clear();
         }
 
-        private static string CreateRandomProfileInitials()
-            => new(new[]
-            {
-                (char)Random.Shared.Next('A', 'Z' + 1),
-                (char)Random.Shared.Next('A', 'Z' + 1)
-            });
-
         private string _librarySortBy = SortByName;
         public string LibrarySortBy
         {
@@ -1157,7 +1152,14 @@ namespace Vellum.App.ViewModels
             try
             {
                 _updateCheckTimer.Stop();
-                await _gameManager.ShutdownAndSaveAllDownloadsAsync();
+                try
+                {
+                    await SettingsVM.FlushPendingSavesAsync();
+                }
+                finally
+                {
+                    await _gameManager.ShutdownAndSaveAllDownloadsAsync();
+                }
             }
             finally
             {
@@ -1201,13 +1203,16 @@ namespace Vellum.App.ViewModels
             }
         }
 
-        public async Task LoadGamesAsync()
+        public Task LoadGamesAsync() => LoadGamesAsync(refreshCatalog: true);
+
+        private async Task LoadGamesAsync(bool refreshCatalog)
         {
             _portableVersionLookups.Clear();
             IsLoading = true;
             try
             {
-                await _catalog.RefreshAsync();
+                if (refreshCatalog)
+                    await _catalog.RefreshAsync();
                 var games = await _catalog.GetAllGamesAsync();
 
                 AllGameCards.Clear();

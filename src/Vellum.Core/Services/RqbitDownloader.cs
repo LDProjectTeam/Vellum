@@ -40,7 +40,9 @@ namespace Vellum.Core.Services
         private int _serverPort;
         private string _apiBaseUrl = string.Empty;
         private bool _disposed;
-        /// <summary>Upload rate limit (B/s) that the current sidecar was started with.</summary>
+        /// <summary>Download rate limit (B/s) currently applied to the running sidecar.</summary>
+        private long _runningDownloadBps = -1;
+        /// <summary>Upload rate limit (B/s) currently applied to the running sidecar.</summary>
         private long _runningUploadBps = -1;
 
         private const int PollIntervalMs = 500;
@@ -77,44 +79,77 @@ namespace Vellum.Core.Services
         // Process Management
         // ─────────────────────────────────────────────────────────────────
 
+        private void TerminateUnresponsiveSidecar(string reason)
+        {
+            lock (_processLock)
+            {
+                if (_serverProcess != null)
+                {
+                    _logger.LogWarning("Restarting the rqbit sidecar: {Reason}", reason);
+                    try { _serverProcess.Kill(entireProcessTree: true); } catch { }
+                    _serverProcess.Dispose();
+                    _serverProcess = null;
+                }
+
+                _apiBaseUrl = string.Empty;
+                _runningDownloadBps = -1;
+                _runningUploadBps = -1;
+            }
+        }
+
         private async Task EnsureServerRunningAsync(long maxDownloadBps, long maxUploadBps, CancellationToken ct)
         {
-            // Health check: use /torrents (GET / returns 404 in rqbit 9.x)
+            // Health check: use /torrents (GET / returns 404 in rqbit 9.x).
+            // rqbit 9 exposes live session limits, so a settings change does not
+            // require restarting the sidecar or interrupting active transfers.
             if (_serverProcess is { HasExited: false } && !string.IsNullOrEmpty(_apiBaseUrl))
             {
-                // If the upload rate limit changed (e.g. AllowSeeding toggled), the
-                // running sidecar has a stale --ratelimit-upload. We must restart it
-                // so the new limit takes effect. Only do this when no torrents are
-                // actively downloading to avoid interrupting transfers.
-                bool needsRestart = _runningUploadBps >= 0 && _runningUploadBps != maxUploadBps
-                                    && _torrentIds.IsEmpty;
-
-                if (!needsRestart)
+                try
                 {
-                    try
+                    using var pingCts = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+                    using var pingResp = await _http.GetAsync($"{_apiBaseUrl}/torrents", pingCts.Token).ConfigureAwait(false);
+                    if (pingResp.IsSuccessStatusCode)
                     {
-                        using var pingCts = new CancellationTokenSource(TimeSpan.FromSeconds(2));
-                        var pingResp = await _http.GetAsync($"{_apiBaseUrl}/torrents", pingCts.Token).ConfigureAwait(false);
-                        if (pingResp.IsSuccessStatusCode)
+                        if (_runningDownloadBps != maxDownloadBps || _runningUploadBps != maxUploadBps)
+                        {
+                            if (await TryUpdateSessionRateLimitsAsync(maxDownloadBps, maxUploadBps, ct).ConfigureAwait(false))
+                                return;
+
+                            // Older engines may not expose the limits endpoint. Restart
+                            // only while idle; never disrupt an active transfer as a fallback.
+                            if (!_torrentIds.IsEmpty)
+                            {
+                                _logger.LogWarning("rqbit does not accept live rate limits; keeping the current sidecar while torrents are active");
+                                return;
+                            }
+
+                            lock (_processLock)
+                            {
+                                try { _serverProcess?.Kill(entireProcessTree: true); } catch { }
+                                _serverProcess?.Dispose();
+                                _serverProcess = null;
+                                _apiBaseUrl = string.Empty;
+                                _runningDownloadBps = -1;
+                                _runningUploadBps = -1;
+                            }
+                        }
+                        else
+                        {
                             return;
+                        }
                     }
-                    catch
+                    else
                     {
-                        // Server might have stopped responding — restart below
+                        TerminateUnresponsiveSidecar($"health check returned HTTP {(int)pingResp.StatusCode}");
                     }
                 }
-                else
+                catch (OperationCanceledException) when (ct.IsCancellationRequested)
                 {
-                    _logger.LogInformation(
-                        "Upload rate limit changed ({Old} -> {New} B/s); restarting sidecar",
-                        _runningUploadBps, maxUploadBps);
-                    lock (_processLock)
-                    {
-                        try { _serverProcess?.Kill(entireProcessTree: true); } catch { }
-                        _serverProcess?.Dispose();
-                        _serverProcess = null;
-                        _apiBaseUrl = string.Empty;
-                    }
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    TerminateUnresponsiveSidecar($"health check failed: {ex.Message}");
                 }
             }
 
@@ -284,6 +319,7 @@ namespace Vellum.Core.Services
                         if (resp.IsSuccessStatusCode)
                         {
                             _logger.LogInformation("rqbit API ready at {Url}", _apiBaseUrl);
+                            _runningDownloadBps = maxDownloadBps;
                             _runningUploadBps = maxUploadBps;
                             await ReconcileRestoredTorrentsAsync(resp, ct).ConfigureAwait(false);
                             return;
@@ -343,6 +379,132 @@ namespace Vellum.Core.Services
                 }
 
                 throw new TimeoutException($"Timed out waiting for rqbit to respond at {_apiBaseUrl}");
+            }
+        }
+
+        private sealed class RqbitRateLimits
+        {
+            [JsonPropertyName("upload_bps")]
+            public uint? UploadBps { get; set; }
+
+            [JsonPropertyName("download_bps")]
+            public uint? DownloadBps { get; set; }
+        }
+
+        internal static string BuildRateLimitsJson(long maxDownloadBps, long maxUploadBps)
+        {
+            static uint? ToEngineLimit(long bps) => bps <= 0
+                ? null
+                : (uint)Math.Min(bps, uint.MaxValue);
+
+            return JsonSerializer.Serialize(new RqbitRateLimits
+            {
+                UploadBps = ToEngineLimit(maxUploadBps),
+                DownloadBps = ToEngineLimit(maxDownloadBps)
+            });
+        }
+
+        /// <summary>
+        /// Pushes updated download/upload speed limits from settings to an already-running
+        /// rqbit sidecar, or restarts it when idle if live limits are not supported.
+        /// </summary>
+        public async Task ApplyRateLimitsAsync(CancellationToken ct = default)
+        {
+            if (_disposed || _settings == null)
+                return;
+
+            var maxDownloadBps = Math.Max(0, _settings.Settings.MaxDownloadSpeedBps);
+            var effectiveUploadBps = _settings.Settings.AllowSeeding
+                ? Math.Max(0, _settings.Settings.MaxUploadSpeedBps)
+                : 1;
+
+            if (_serverProcess is not { HasExited: false } || string.IsNullOrEmpty(_apiBaseUrl))
+                return;
+
+            if (_runningDownloadBps == maxDownloadBps && _runningUploadBps == effectiveUploadBps)
+                return;
+
+            if (await TryUpdateSessionRateLimitsAsync(maxDownloadBps, effectiveUploadBps, ct).ConfigureAwait(false))
+                return;
+
+            if (_torrentIds.IsEmpty)
+                StopIdleSidecar();
+        }
+
+        /// <summary>
+        /// Stops the sidecar process only when no torrents are active in memory so
+        /// torrent persistence files can be cleaned safely.
+        /// </summary>
+        public bool StopIdleSidecar()
+        {
+            if (!_torrentIds.IsEmpty)
+                return false;
+
+            lock (_processLock)
+            {
+                if (!_torrentIds.IsEmpty)
+                    return false;
+
+                if (_serverProcess != null)
+                {
+                    try
+                    {
+                        if (!_serverProcess.HasExited)
+                        {
+                            _serverProcess.Kill(entireProcessTree: true);
+                            _serverProcess.WaitForExit(3000);
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogDebug(ex, "Error stopping idle rqbit sidecar");
+                    }
+                    finally
+                    {
+                        _serverProcess.Dispose();
+                        _serverProcess = null;
+                    }
+                }
+
+                _apiBaseUrl = string.Empty;
+                _runningDownloadBps = -1;
+                _runningUploadBps = -1;
+                try { File.Delete(SidecarPidFile); } catch { /* best effort */ }
+                return true;
+            }
+        }
+
+        private async Task<bool> TryUpdateSessionRateLimitsAsync(
+            long maxDownloadBps, long maxUploadBps, CancellationToken ct)
+        {
+            try
+            {
+                using var content = new StringContent(
+                    BuildRateLimitsJson(maxDownloadBps, maxUploadBps), Encoding.UTF8, "application/json");
+                using var response = await _http.PostAsync(
+                    $"{_apiBaseUrl}/torrents/limits", content, ct).ConfigureAwait(false);
+
+                if (!response.IsSuccessStatusCode)
+                {
+                    _logger.LogDebug("rqbit rejected live rate limits with HTTP {StatusCode}", response.StatusCode);
+                    return false;
+                }
+
+                _runningDownloadBps = maxDownloadBps;
+                _runningUploadBps = maxUploadBps;
+                _logger.LogInformation(
+                    "Applied live rqbit rate limits: download={DownloadBps} B/s, upload={UploadBps} B/s",
+                    maxDownloadBps, maxUploadBps);
+                return true;
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogDebug(ex, "Could not apply live rqbit rate limits");
+                return false;
             }
         }
 

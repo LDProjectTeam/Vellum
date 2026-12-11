@@ -16,11 +16,31 @@ internal sealed class TrayApplication : IDisposable
     private const int NIIF_WARNING = 0x00000002;
 
     private const int CmdToggleEnabled = 100;
-    private const int CmdToggleAc = 101;
     private const int CmdOpenConfig = 102;
     private const int CmdOpenLog = 103;
     private const int CmdReload = 104;
     private const int CmdExit = 105;
+
+    private const int CmdModeBase = 200;
+    private const int CmdModeStride = 10;
+
+    private static readonly PowerState[] MenuStates =
+    {
+        PowerState.GameAc,
+        PowerState.GameBattery,
+        PowerState.IdleAc,
+        PowerState.IdleBattery
+    };
+
+    private static readonly (int Value, string Label)[] ModeChoices =
+    {
+        (1, "Тихий"),
+        (2, "Сбалансированный"),
+        (3, "Производительность"),
+        (255, "Пользовательский"),
+        (0, "Не менять"),
+        (-1, "Вернуть прежний")
+    };
 
     private readonly string _configPath;
     private readonly Engine _engine;
@@ -222,7 +242,7 @@ internal sealed class TrayApplication : IDisposable
         if (!_iconAdded)
             return;
 
-        var icon = _engine.Applied ? _iconActive : _iconIdle;
+        var icon = _engine.GameActive ? _iconActive : _iconIdle;
         var tip = Limit(BuildTip(), 120);
         if (!force && icon == _lastIcon && tip == _lastTip)
             return;
@@ -268,13 +288,11 @@ internal sealed class TrayApplication : IDisposable
             (uint)(NativeMethods.MF_STRING | (cfg.Enabled ? NativeMethods.MF_CHECKED : 0)),
             new IntPtr(CmdToggleEnabled), "Игровой режим");
 
-        NativeMethods.AppendMenu(menu,
-            (uint)(NativeMethods.MF_STRING | (cfg.RequireAcPower ? NativeMethods.MF_CHECKED : 0)),
-            new IntPtr(CmdToggleAc), "Только от розетки");
+        AppendModeMenu(menu, cfg.Modes ?? new ModeMap());
 
         NativeMethods.AppendMenu(menu, NativeMethods.MF_SEPARATOR, IntPtr.Zero, null);
         NativeMethods.AppendMenu(menu, NativeMethods.MF_STRING | NativeMethods.MF_GRAYED, IntPtr.Zero,
-            "Сейчас: " + _engine.Status);
+            "Сейчас: " + Limit(_engine.Status, 90));
         NativeMethods.AppendMenu(menu, NativeMethods.MF_STRING | NativeMethods.MF_GRAYED, IntPtr.Zero,
             "Игры: " + _engine.Games);
 
@@ -303,17 +321,68 @@ internal sealed class TrayApplication : IDisposable
             HandleCommand(command);
     }
 
+    private static void AppendModeMenu(IntPtr menu, ModeMap modes)
+    {
+        var root = NativeMethods.CreatePopupMenu();
+
+        for (var stateIndex = 0; stateIndex < MenuStates.Length; stateIndex++)
+        {
+            var state = MenuStates[stateIndex];
+            var current = modes.Get(state);
+            var submenu = NativeMethods.CreatePopupMenu();
+
+            for (var optionIndex = 0; optionIndex < ModeChoices.Length; optionIndex++)
+            {
+                if (optionIndex == 4)
+                {
+                    NativeMethods.AppendMenu(submenu, NativeMethods.MF_SEPARATOR,
+                        IntPtr.Zero, null);
+                }
+
+                var (value, label) = ModeChoices[optionIndex];
+                var flags = NativeMethods.MF_STRING |
+                            (current == value ? NativeMethods.MF_CHECKED : 0);
+                NativeMethods.AppendMenu(
+                    submenu,
+                    (uint)flags,
+                    new IntPtr(CmdModeBase + stateIndex * CmdModeStride + optionIndex),
+                    label);
+            }
+
+            NativeMethods.AppendMenu(
+                root,
+                (uint)(NativeMethods.MF_POPUP | NativeMethods.MF_STRING),
+                submenu,
+                ModeMap.Describe(state));
+        }
+
+        NativeMethods.AppendMenu(
+            menu,
+            (uint)(NativeMethods.MF_POPUP | NativeMethods.MF_STRING),
+            root,
+            "Режимы питания");
+    }
+
     private void HandleCommand(int command)
     {
+        if (command >= CmdModeBase)
+        {
+            var offset = command - CmdModeBase;
+            var stateIndex = offset / CmdModeStride;
+            var optionIndex = offset % CmdModeStride;
+
+            if (stateIndex < MenuStates.Length && optionIndex < ModeChoices.Length)
+            {
+                _engine.SetStateMode(MenuStates[stateIndex], ModeChoices[optionIndex].Value);
+                UpdateTray(force: true);
+                return;
+            }
+        }
+
         switch (command)
         {
             case CmdToggleEnabled:
                 _engine.SetEnabled(!_engine.Config.Enabled);
-                UpdateTray(force: true);
-                break;
-
-            case CmdToggleAc:
-                _engine.SetRequireAcPower(!_engine.Config.RequireAcPower);
                 UpdateTray(force: true);
                 break;
 
